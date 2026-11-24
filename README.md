@@ -76,6 +76,9 @@ Admins can add, rename, reorder and delete the options of these dropdowns, in En
 ### People: department and company sector
 In **Admin Console → Users & roles** you can search people and filter **Signed in** / **Not signed in yet** (with the last sign-in time). Each person has a **Department** and, next to it, a **Company sector** chosen from a fixed list: *Shell, Chipsy, Jammy*. The sector also shows as a column in the people table.
 
+### Mixed English / Arabic text
+Every text box takes its writing direction from what is typed: start in Arabic and it runs right-to-left, start in English and it runs left-to-right; in multi-line boxes each line decides for itself. Text people wrote (ticket titles, descriptions, messages, notes, device models, stock items, purchase-request items) is shown the same way, and the emails too. Email, phone, link and serial-number boxes always stay left-to-right. The page layout itself still follows the chosen language.
+
 ### Filters and counts
 - **Whose tickets:** IT sees every ticket. In the Ticket Queue, admins and IT managers also get an **Assigned to** filter (any technician, or *Unassigned*), and a **My team** tab with the open tickets of their direct team: the people whose *Manager* is set to them in Users & roles (marked 👥 in the filter).
 - **Order:** every list of tickets, approvals and purchase requests is *newest first* (FILO): the latest is on top and the oldest at the bottom. Use the Urgent tab or the priority filter to focus on priority.

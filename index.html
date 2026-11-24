@@ -15,6 +15,7 @@ body{background:var(--bg);font-family:Inter,system-ui,-apple-system,sans-serif;c
 html[dir="rtl"] body{font-family:"Segoe UI",Tahoma,Inter,system-ui,sans-serif;}
 input,select,textarea,button{font-family:inherit;font-size:0.95rem;}
 input,select,textarea{min-width:0;max-width:100%;}
+textarea,.ut-block{unicode-bidi:plaintext;text-align:start;}
 input[type="date"]{-webkit-appearance:none;appearance:none;display:block;min-height:42px;}
 .g2>*,.g3>*,.g4>*,.tiles>*{min-width:0;}
 button{cursor:pointer;} button:disabled{cursor:default;opacity:.55;}
@@ -38,7 +39,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <body>
 <div id="root"></div>
 <script>
-const e = React.createElement;
+/* Mixed English / Arabic: every text box takes its direction from what is typed (first letter),
+   except boxes that always hold Latin text (email, phone, links, dates, numbers) or that set a direction themselves. */
+const AUTO_DIR_SKIP = ["email","tel","url","date","number","checkbox","radio","color","file","hidden","range"];
+const e = (type, props, ...kids) => {
+  if((type==="input"||type==="textarea") && props && props.dir===undefined && !AUTO_DIR_SKIP.includes(props.type)) props={...props,dir:"auto"};
+  return React.createElement(type, props, ...kids);
+};
+/* User-written text shown on screen: inline → isolated with its own direction; block → each line takes its own direction. */
+const U = txt => txt ? React.createElement("bdi",null,txt) : txt;
 const {useState,useEffect,useRef,useCallback} = React;
 
 /* ═════════ Language (remembered in this browser) ═════════ */
@@ -419,7 +428,7 @@ function HelpHome({me,tickets,onNew,onOpen,onKB,go}){
       e("div",{className:"g3",style:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12}},CFG.cats.filter(c=>c.active).map(c=>e("button",{key:c.id,className:"tile",onClick:()=>onNew(c.id),style:{...card,padding:16,display:"flex",gap:12,alignItems:"flex-start",textAlign:"start",color:"inherit"}},e("div",{style:{fontSize:"1.6rem"}},c.icon),e("div",{style:{minWidth:0}},e("div",{style:{fontWeight:700,marginBottom:3}},L(c.n)),e("div",{style:{fontSize:"0.8rem",color:"#8A8583",lineHeight:1.45}},L(c.d)),e("div",{style:{marginTop:6}},e(TypeB,{type:c.type}),c.approval&&e("span",{style:{fontSize:"0.68rem",color:"#8A8583",marginInlineStart:8}},"· "+t("needs_approval")))))))),
     e("div",null,
       e(Section,{title:t("my_active",{n:open.length}),right:e("button",{onClick:()=>go("mine"),style:{background:"none",border:"none",color:"#F16A6F",fontSize:"0.8rem",fontWeight:600}},t("view_all"))},
-        open.length?open.map(x=>e("button",{key:x.id,className:"hov",onClick:()=>onOpen(x),style:{display:"block",width:"100%",textAlign:"start",border:"none",color:"inherit",padding:12,borderRadius:8,marginBottom:6,background:"#151211"}},e("div",{style:{display:"flex",justifyContent:"space-between",gap:8,marginBottom:6}},e("span",{style:{fontWeight:600,fontSize:"0.9rem"}},x.title),e(StatB,{s:x.status})),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},x.id+" · "+L(cat(x.cat).n)+" · "+t("opened",{x:ago(x.created)})+(x.assignee?" · "+t("with_x",{name:pname(x.assignee).split(" ")[0]}):"")),x.status==="Resolved"&&e("div",{style:{fontSize:"0.75rem",color:"#34D399",marginTop:6}},"✓ "+t("resolved_confirm_hint")))):e(Empty,{text:t("no_active")})),
+        open.length?open.map(x=>e("button",{key:x.id,className:"hov",onClick:()=>onOpen(x),style:{display:"block",width:"100%",textAlign:"start",border:"none",color:"inherit",padding:12,borderRadius:8,marginBottom:6,background:"#151211"}},e("div",{style:{display:"flex",justifyContent:"space-between",gap:8,marginBottom:6}},e("span",{style:{fontWeight:600,fontSize:"0.9rem"}},U(x.title)),e(StatB,{s:x.status})),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},x.id+" · "+L(cat(x.cat).n)+" · "+t("opened",{x:ago(x.created)})+(x.assignee?" · "+t("with_x",{name:pname(x.assignee).split(" ")[0]}):"")),x.status==="Resolved"&&e("div",{style:{fontSize:"0.75rem",color:"#34D399",marginTop:6}},"✓ "+t("resolved_confirm_hint")))):e(Empty,{text:t("no_active")})),
     ));
 }
 
@@ -491,7 +500,7 @@ function MyRequests({me,tickets,onOpen}){
       e("input",{id:"mr-search","aria-label":t("q_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("mr_search"),style:{...IS,flex:"1 1 200px",maxWidth:300}}),
       e(DateFilter,{df,set:setDf,fields:DF.ticket,id:"mr-date"})),
     mine.length?e("div",{style:{display:"grid",gap:10}},mine.map(x=>e("button",{key:x.id,className:"hov",onClick:()=>onOpen(x),style:{...card,padding:16,textAlign:"start",color:"inherit",width:"100%"}},
-      e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,marginBottom:4,flexWrap:"wrap"}},e("div",null,e("span",{style:{fontFamily:"monospace",fontSize:"0.72rem",color:"#8A8583",marginInlineEnd:8}},x.id),e("b",null,x.title)),e("div",{style:{display:"flex",gap:6}},e(PrioB,{p:x.priority}),e(StatB,{s:x.status}))),
+      e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,marginBottom:4,flexWrap:"wrap"}},e("div",null,e("span",{style:{fontFamily:"monospace",fontSize:"0.72rem",color:"#8A8583",marginInlineEnd:8}},x.id),e("b",null,U(x.title))),e("div",{style:{display:"flex",gap:6}},e(PrioB,{p:x.priority}),e(StatB,{s:x.status}))),
       e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginBottom:6}},cat(x.cat).icon+" "+L(cat(x.cat).n)+" · "+t("opened",{x:ago(x.created)})+" · "+(x.assignee?t("handled_by",{name:pname(x.assignee)}):t("waiting_pickup"))),
       e(Stepper,{status:x.status})))):e(Empty,{text:t("nothing")}));
 }
@@ -520,7 +529,7 @@ function Queue({me,role,tickets,onOpen,selId}){
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_id"),t("h_subject"),t("h_req"),t("h_prio"),t("status"),t("h_opened"),t("assigned_to")].map((h,i)=>e("span",{key:i},h))),
       rows.map((x,i)=>e("button",{key:x.id,className:"hov",onClick:()=>onOpen(x),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:12,padding:"12px 14px",alignItems:"center",background:selId===x.id?"#3A1512":i%2?"#181514":"#1A1717",borderInlineStart:"3px solid "+(selId===x.id?"#E11A22":x.priority==="P1"&&isOpen(x)?"#EF4444":"transparent")}},
         e("span",{style:{fontFamily:"monospace",fontSize:"0.75rem",color:"#8A8583"}},x.id),
-        e("div",{style:{minWidth:0}},e("div",{style:{fontSize:"0.9rem",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},(x.escalated&&isOpen(x)?"⬆ ":"")+x.title),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},cat(x.cat).icon+" "+L(cat(x.cat).n))),
+        e("div",{style:{minWidth:0}},e("div",{style:{fontSize:"0.9rem",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},(x.escalated&&isOpen(x)?"⬆ ":""),U(x.title)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},cat(x.cat).icon+" "+L(cat(x.cat).n))),
         e("div",{style:{fontSize:"0.8rem"}},pname(x.req),e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},deptName(x.dept))),
         e(PrioB,{p:x.priority}),e(StatB,{s:x.status}),e("span",{style:{fontSize:"0.78rem",color:"#8A8583"}},ago(x.created)),
           e("div",{className:"q-assignee",style:{display:"flex",gap:7,alignItems:"center",minWidth:0}},e(Av,{id:x.assignee,size:24}),
@@ -549,7 +558,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
     e("div",{className:"drawer",role:"dialog","aria-label":tk.id,style:{position:"fixed",top:0,bottom:0,insetInlineEnd:0,width:600,background:"#12100F",borderInlineStart:"1px solid #332C2B",zIndex:1000,display:"flex",flexDirection:"column",paddingBottom:"env(safe-area-inset-bottom, 0px)"}},
       e("div",{style:{padding:"18px 22px",borderBottom:"1px solid #332C2B"}},
         e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}},e("div",{style:{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}},e("span",{style:{fontFamily:"monospace",color:"#8A8583",fontSize:"0.8rem"}},tk.id),e(TypeB,{type:c.type}),tk.escalated&&isOpen(tk)&&agent&&e(Pill,{c:"#F59E0B"},t("escalated"))),e("button",{onClick:onClose,"aria-label":t("close"),style:{background:"none",border:"none",color:"#8A8583",fontSize:"1.3rem"}},"✕")),
-        e("div",{style:{fontSize:"1.2rem",fontWeight:700,marginBottom:10,overflowWrap:"anywhere"}},tk.title),
+        e("div",{style:{fontSize:"1.2rem",fontWeight:700,marginBottom:10,overflowWrap:"anywhere"}},U(tk.title)),
         e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},e(PrioB,{p:tk.priority}),e(StatB,{s:tk.status}),e(Pill,{c:"#C9C6C4"},c.icon+" "+L(c.n)))),
       e("div",{style:{flex:1,overflowY:"auto",padding:"18px 22px"}},
         !agent&&e("div",{style:{marginBottom:16}},e(Stepper,{status:tk.status})),
@@ -571,7 +580,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
           e("span",{style:{flex:"1 1 240px",minWidth:0}},"⬆ "+t("escalated_by",{by:pname(tk.escalated.by),x:ago(tk.escalated.at),reason:tk.escalated.reason||""})),
           (tk.assignee===me||isLeadRole(role))&&(isOpen(tk)||tk.status==="Resolved")&&e("button",{id:"assign-back",disabled:busy,onClick:()=>{setBackTo("");setBackNote("");setBackOpen(true);},style:{...BSm,color:"#FDE68A",borderColor:"#A16207"}},t("assign_back"))),
         e(Section,{title:t("details"),style:{marginBottom:14,padding:14}},
-          e("div",{style:{fontSize:"0.88rem",lineHeight:1.6,color:"#D6D3D1",marginBottom:10,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},tk.desc),
+          e("div",{style:{fontSize:"0.88rem",lineHeight:1.6,color:"#D6D3D1",marginBottom:10,whiteSpace:"pre-wrap",overflowWrap:"anywhere",unicodeBidi:"plaintext"},dir:"auto"},tk.desc),
           row(t("requester"),e("span",{style:{display:"inline-flex",gap:6,alignItems:"center"}},e(Av,{id:tk.req,size:20}),rq.name+" · "+deptName(tk.dept))),
           c.fields.map(fd=>{const v=fieldVal(fd,(tk.fields||{})[fd.k]);return v?e("div",{key:fd.k},row(L(fd.label),v)):null;}),
           (agent||tk.asset)&&row(t("device"),(()=>{ const a=assetOf(tk.asset); const warn=a&&a.hasWarranty&&a.warranty&&a.warranty<todayStr()?" ⚠ "+t("out_warranty"):"";
@@ -589,8 +598,8 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
             e("span",{style:{flex:1,minWidth:0,overflowWrap:"anywhere"}},typeof h.d==="object"&&h.d?L(h.d):String(h.d||h.type)),
             e("span",{style:{color:"#8A8583",whiteSpace:"nowrap"}},(h.by?pname(h.by):t("system"))+" · "+ago(h.ts)))))),
         e("div",{style:{fontSize:"0.88rem",fontWeight:700,color:"#C9C6C4",margin:"6px 0 10px"}},t("conversation")),
-        e("div",{style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:tk.req,size:28}),e("div",{style:{flex:1,minWidth:0,background:"#1A1717",border:"1px solid #332C2B",borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginBottom:4}},t("opened_ticket",{name:rq.name})+" · "+ago(tk.created)),e("div",{style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:tk.desc?undefined:"#8A8583"}},tk.desc||t("no_desc")))),
-        tk.thread.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:m.by,size:28}),e("div",{style:{flex:1,minWidth:0,background:m.internal?"#422006":"#1A1717",border:"1px solid "+(m.internal?"#A16207":"#332C2B"),borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:m.internal?"#FCD34D":"#8A8583",marginBottom:4}},(m.internal?t("internal_note_lbl")+" · ":"")+pname(m.by)+" · "+ago(m.ts)),e("div",{style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},m.text))))),
+        e("div",{style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:tk.req,size:28}),e("div",{style:{flex:1,minWidth:0,background:"#1A1717",border:"1px solid #332C2B",borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginBottom:4}},t("opened_ticket",{name:rq.name})+" · "+ago(tk.created)),e("div",{className:tk.desc?"ut-block":undefined,dir:tk.desc?"auto":undefined,style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:tk.desc?undefined:"#8A8583"}},tk.desc||t("no_desc")))),
+        tk.thread.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:m.by,size:28}),e("div",{style:{flex:1,minWidth:0,background:m.internal?"#422006":"#1A1717",border:"1px solid "+(m.internal?"#A16207":"#332C2B"),borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:m.internal?"#FCD34D":"#8A8583",marginBottom:4}},(m.internal?t("internal_note_lbl")+" · ":"")+pname(m.by)+" · "+ago(m.ts)),e("div",{className:"ut-block",dir:"auto",style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},m.text))))),
       canReply&&e("div",{style:{borderTop:"1px solid #332C2B",padding:"12px 22px",background:"#151211"}},
         agent&&e("div",{style:{display:"flex",gap:8,marginBottom:8,alignItems:"center",flexWrap:"wrap"}},
           e("div",{style:{display:"flex",background:"#1A1717",borderRadius:8,border:"1px solid #332C2B",overflow:"hidden"}},[[t("reply_user"),false],[t("internal_note_lbl"),true]].map(([l,v])=>e("button",{key:String(v),"aria-pressed":internal===v,onClick:()=>setInternal(v),style:{border:"none",padding:"6px 12px",fontSize:"0.78rem",fontWeight:600,background:internal===v?(v?"#A16207":"#E11A22"):"transparent",color:internal===v?"#fff":"#8A8583"}},l))),
@@ -634,9 +643,9 @@ function Approvals({me,role,tickets,onOpen,onChanged,toast}){
     e("p",{style:{color:"#8A8583",fontSize:"0.88rem",marginBottom:10,maxWidth:"70ch"}},t("appr_intro")),
     e("div",{style:{marginBottom:14}},e(DateFilter,{df,set:setDf,fields:DF.ticket.slice(0,1),id:"ap-date"})),
     pend.length?pend.map(x=>{const c=cat(x.cat);return e("div",{key:x.id,style:{...card,padding:16,marginBottom:10,display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}},e("div",{style:{fontSize:"1.6rem"}},c.icon),
-      e("div",{style:{flex:1,minWidth:220}},e("button",{onClick:()=>onOpen(x),style:{fontWeight:700,background:"none",border:"none",color:"inherit",padding:0,textAlign:"start",fontSize:"0.95rem"}},x.title),e("div",{style:{fontSize:"0.78rem",color:"#8A8583",margin:"3px 0"}},x.id+" · "+t("requested_by",{name:pname(x.req),dept:deptName(x.dept)})+" · "+ago(x.created)),e("div",{style:{fontSize:"0.8rem",color:"#C9C6C4"}},c.fields.map(fd=>fieldVal(fd,(x.fields||{})[fd.k])).filter(Boolean).join(" · "))),
+      e("div",{style:{flex:1,minWidth:220}},e("button",{onClick:()=>onOpen(x),style:{fontWeight:700,background:"none",border:"none",color:"inherit",padding:0,textAlign:"start",fontSize:"0.95rem"}},U(x.title)),e("div",{style:{fontSize:"0.78rem",color:"#8A8583",margin:"3px 0"}},x.id+" · "+t("requested_by",{name:pname(x.req),dept:deptName(x.dept)})+" · "+ago(x.created)),e("div",{style:{fontSize:"0.8rem",color:"#C9C6C4"}},c.fields.map(fd=>fieldVal(fd,(x.fields||{})[fd.k])).filter(Boolean).join(" · "))),
       x.req===me&&!isLeadRole(role)?null:e("div",{style:{display:"flex",gap:8}},e("button",{disabled:busy===x.id,onClick:()=>decide(x,"approve"),style:{...BP,background:"#059669"}},t("approve")),e("button",{disabled:busy===x.id,onClick:()=>setRej(x),style:BS},t("reject"))));}):e(Empty,{text:t("no_approvals")}),
-    hist.length>0&&e("div",{style:{marginTop:22}},e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,marginBottom:8}},t("decided")),hist.map(x=>e("div",{key:x.id,style:{display:"flex",gap:10,padding:"9px 12px",fontSize:"0.85rem",borderBottom:"1px solid #231F1E",alignItems:"center"}},e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:1,minWidth:0}},x.title),e(Pill,{c:x.approval.state==="approved"?"#34D399":"#94A3B8"},t(x.approval.state))))),
+    hist.length>0&&e("div",{style:{marginTop:22}},e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,marginBottom:8}},t("decided")),hist.map(x=>e("div",{key:x.id,style:{display:"flex",gap:10,padding:"9px 12px",fontSize:"0.85rem",borderBottom:"1px solid #231F1E",alignItems:"center"}},e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:1,minWidth:0}},U(x.title)),e(Pill,{c:x.approval.state==="approved"?"#34D399":"#94A3B8"},t(x.approval.state))))),
     rej&&e(Modal,{title:t("reject_title",{id:rej.id}),onClose:()=>setRej(null),w:440},e("label",{style:LS,htmlFor:"ap-reason"},t("reason_lbl")),e("textarea",{id:"ap-reason",rows:3,value:reason,onChange:ev=>setReason(ev.target.value),style:{...IS,marginBottom:14}}),
       e("div",{style:{display:"flex",justifyContent:"flex-end",gap:10}},e("button",{onClick:()=>setRej(null),style:BS},t("cancel")),e("button",{disabled:!!busy,onClick:async()=>{ if(await decide(rej,"reject",{reason})){setRej(null);setReason("");} },style:BP},t("reject")))));
 }
@@ -679,7 +688,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_device"),t("h_holder"),t("status"),t("h_warranty"),t("h_tickets")].map((h,i)=>e("span",{key:i,style:cell},h))),
       rows.map((a,i)=>{ const mine=tickets.filter(x=>x.asset===a.id), open=mine.filter(isOpen).length; const exp=a.hasWarranty&&a.warranty&&a.warranty<today;
         return e("button",{key:a.id,className:"hov",onClick:()=>onOpenAsset(a.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:i%2?"#181514":"#1A1717",fontSize:"0.85rem",opacity:a.status==="retired"?.55:1}},
-          e("div",{style:cell},e("div",{style:{fontWeight:600}},a.model),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).join(" · ")),
+          e("div",{style:cell},e("div",{style:{fontWeight:600}},U(a.model)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).join(" · ")),
             a.specs&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
               [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).join(" · "),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
             a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation}))),
@@ -697,7 +706,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
   useEffect(()=>{ api("asset-history",{id:a.id}).then(setHist).catch(()=>setHist([])); },[a.id,a.owner]);
   const mine=tickets.filter(x=>x.asset===a.id).sort((x,y)=>y.created-x.created), exp=a.hasWarranty&&a.warranty&&a.warranty<todayStr();
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
-  return e(Modal,{title:"💻 "+a.model,onClose,w:620},
+  return e(Modal,{title:e("span",null,"💻 ",U(a.model)),onClose,w:620},
     row(t("a_type"),L(CFG.assetTypes[a.type])),row(t("status"),e(AssetStatus,{s:a.status})),
     row(t("h_holder"),a.owner?pname(a.owner):(a.status==="in_stock"?t("in_it_stock"):"—")),
     a.owner?row(t("emp_prio"),a.empPriority&&CFG.empPriorities[a.empPriority]?L(CFG.empPriorities[a.empPriority]):"—"):null,
@@ -705,7 +714,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
     row(t("a_serial"),a.serial||"—"),row(t("a_purchased"),a.purchased||"—"),
     a.owner?row(t("a_received"),a.received||"—"):null,
     row(t("h_warranty"),e("span",{style:{color:warrantyColor(a)}},warrantyText(a)+(exp?" ("+t("expired")+")":""))),
-    a.notes?row(t("a_notes"),a.notes):null,
+    a.notes?row(t("a_notes"),U(a.notes)):null,
     hasSpecs(a.type)&&a.specs&&e("div",{id:"asset-specs"},
       e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 4px"}},t("specs")),
       row(t("sp_cpu"),a.specs.cpu||"—"),row(t("sp_ram"),a.specs.ram||"—"),row(t("sp_storage"),a.specs.storage||"—"),
@@ -718,7 +727,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},[h.received?t("since",{d:h.received}):"",(h.by?pname(h.by)+" · ":"")+fmtDate(h.ts)].filter(Boolean).join(" · "))))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 8px"}},t("device_tickets")),
     mine.length?mine.map(x=>e("button",{key:x.id,className:"hov",onClick:()=>onOpenTicket(x.id),style:{display:"flex",gap:10,alignItems:"center",width:"100%",textAlign:"start",background:"none",border:"none",color:"inherit",padding:"8px 6px",borderRadius:6,fontSize:"0.85rem",flexWrap:"wrap"}},
-      e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:"1 1 160px",minWidth:0,overflowWrap:"anywhere"}},x.title),e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},fmtDate(x.created)),e(StatB,{s:x.status}))):e(Empty,{text:t("no_device_tickets")}),
+      e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:"1 1 160px",minWidth:0,overflowWrap:"anywhere"}},U(x.title)),e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},fmtDate(x.created)),e(StatB,{s:x.status}))):e(Empty,{text:t("no_device_tickets")}),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:18,flexWrap:"wrap"}},
       isLeadRole(role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
       a.status!=="retired"&&e("button",{id:"asset-allocate",onClick:onAllocate,style:BS},t("allocate")),
@@ -1133,7 +1142,7 @@ function StockView({items,onOpen,onAdd,onRestock}){
     e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:620}},
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_item"),t("h_category"),t("h_qty"),t("h_min"),t("status")].map((h,i)=>e("span",{key:i,style:cell},h))),
       rows.map((i,n)=>e("button",{key:i.id,className:"hov",onClick:()=>onOpen(i.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
-        e("div",{style:cell},e("div",{style:{fontWeight:600}},i.name),(i.model||i.serial||i.notes)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[i.model,i.serial?"SN "+i.serial:"",i.notes].filter(Boolean).join(" · "))),
+        e("div",{style:cell},e("div",{style:{fontWeight:600}},U(i.name)),(i.model||i.serial||i.notes)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},U([i.model,i.serial?"SN "+i.serial:"",i.notes].filter(Boolean).join(" · ")))),
         e("span",{style:cell},stockCat(i.category)),
         e("span",{style:{...cell,fontWeight:700,fontVariantNumeric:"tabular-nums",color:i.status==="out"?"#EF4444":i.status==="low"?"#F59E0B":"#EDEBEA"}},i.quantity),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums",color:"#8A8583"}},i.min==null?"—":i.min),
@@ -1146,10 +1155,10 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest}){
   useEffect(()=>{ setHist(null); api("stock-history",{id:it.id}).then(setHist).catch(()=>setHist([])); },[it.id,it.quantity]);
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
   const save=async()=>{ setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why); setN(""); setWhy(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
-  return e(Modal,{title:"📦 "+it.name,onClose,w:620},
+  return e(Modal,{title:e("span",null,"📦 ",U(it.name)),onClose,w:620},
     row(t("h_category"),stockCat(it.category)),row(t("s_model"),it.model||"—"),row(t("a_serial"),it.serial||"—"),
     row(t("s_qty"),e("b",{style:{fontVariantNumeric:"tabular-nums"}},it.quantity)),row(t("s_min"),it.min==null?"—":it.min),
-    row(t("status"),e(StockStatus,{s:it.status})),it.notes?row(t("a_notes"),it.notes):null,
+    row(t("status"),e(StockStatus,{s:it.status})),it.notes?row(t("a_notes"),U(it.notes)):null,
     e("div",{style:{...card,background:"#151211",padding:"12px 14px",margin:"16px 0"}},
       e("div",{style:{fontSize:"0.85rem",fontWeight:700,marginBottom:10}},t("adjust")),
       e("div",{className:"g3",style:{display:"grid",gridTemplateColumns:"minmax(0,1.5fr) minmax(0,.7fr) minmax(0,2fr)",gap:10,alignItems:"end"}},
@@ -1162,7 +1171,7 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest}){
     hist==null?e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…"):!hist.length?e(Empty,{text:t("no_movements")}):
       e("div",{style:{maxHeight:220,overflowY:"auto"}},hist.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,alignItems:"baseline",padding:"7px 4px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem",flexWrap:"wrap"}},
         e("b",{style:{color:m.change>0?"#34D399":"#FCA5A5",fontVariantNumeric:"tabular-nums",minWidth:44}},(m.change>0?"+":"")+m.change),
-        e("span",{style:{flex:"1 1 180px",minWidth:0,overflowWrap:"anywhere"}},m.pr?t("mv_received",{id:m.pr}):m.reason==="Opening stock"?t("mv_opening"):m.reason),
+        e("span",{style:{flex:"1 1 180px",minWidth:0,overflowWrap:"anywhere"}},m.pr?t("mv_received",{id:m.pr}):m.reason==="Opening stock"?t("mv_opening"):U(m.reason)),
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},(m.by?pname(m.by)+" · ":"")+fmtDate(m.ts)+" · "+t("qty_now",{n:m.after}))))),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:18,flexWrap:"wrap"}},
       isLeadRole(role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
@@ -1260,12 +1269,12 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
         ["#",t("l_item"),t("l_link"),t("l_qty"),t("l_unit"),t("l_total")].map((h,i)=>e("span",{key:i,style:i>=3?{...cell,textAlign:"end"}:cell},h))),
       p.lines.map((l,i)=>e("div",{key:i,style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"9px 12px",borderTop:"1px solid #231F1E",fontSize:"0.85rem",alignItems:"center"}},
         e("span",{style:{color:"#8A8583"}},i+1),
-        e("div",{style:cell},l.name,l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||""))),
+        e("div",{style:cell},U(l.name),l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||""))),
         e("span",{style:cell},l.link?e("a",{href:l.link,target:"_blank",rel:"noopener noreferrer",style:{color:"#F16A6F"}},t("open_link")):"—"),
         e("span",{style:num},l.qty),e("span",{style:num},money(l.price)),e("span",{style:{...num,fontWeight:600}},money(l.total)))),
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"11px 12px",borderTop:"1px solid #332C2B",background:"#1A1717",fontWeight:800}},
         e("span",{style:{gridColumn:"1 / span 5"}},t("grand_total")),e("span",{id:"pr-grand",style:num},money(p.total))))),
-    p.notes&&e("div",{style:{marginTop:12,fontSize:"0.86rem",lineHeight:1.5}},e("span",{style:{color:"#8A8583"}},t("pr_notes")+": "),p.notes),
+    p.notes&&e("div",{style:{marginTop:12,fontSize:"0.86rem",lineHeight:1.5}},e("span",{style:{color:"#8A8583"}},t("pr_notes")+": "),U(p.notes)),
     e("div",{style:{display:"flex",gap:12,marginTop:16,flexWrap:"wrap"}},
       box(t("submitted_by"),p.submittedBy,p.submitted),
       p.status==="rejected"?box(t("rejected_by"),p.decidedBy,p.decided,"#FCA5A5"):box(t("approved_by"),p.decidedBy,p.decided),

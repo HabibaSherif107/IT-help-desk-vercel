@@ -24,7 +24,7 @@ const esc = s => String(s == null ? "" : s)
 function emailHtml({ headline, body, link, linkLabel }) {
   const color = "#E11A22";
   const parts = String(body).split(SEP.trim());
-  const block = (txt, dir) => `<pre dir="${dir}" style="font-family:${dir === "rtl" ? "Tahoma,Arial" : "Inter,Arial"},sans-serif;white-space:pre-wrap;color:#C9C6C4;line-height:1.8;margin:0;text-align:${dir === "rtl" ? "right" : "left"};">${esc(txt.trim())}</pre>`;
+  const block = (txt, dir) => `<pre dir="${dir}" style="font-family:${dir === "rtl" ? "Tahoma,Arial" : "Inter,Arial"},sans-serif;white-space:pre-wrap;unicode-bidi:plaintext;color:#C9C6C4;line-height:1.8;margin:0;text-align:${dir === "rtl" ? "right" : "left"};">${esc(txt.trim())}</pre>`;
   const inner = parts.length === 2
     ? block(parts[0], "rtl") + `<hr style="border:none;border-top:1px solid #2A2626;margin:18px 0;">` + block(parts[1], "ltr")
     : block(body, "ltr");
