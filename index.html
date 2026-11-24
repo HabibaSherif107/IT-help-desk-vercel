@@ -257,6 +257,7 @@ const S = {
   assign_back_hint:["The ticket moves to them and is no longer marked as escalated. They get an email with your note; the employee isn't notified.","تنتقل التذكرة إليه ولا تعود مُصعّدة. يصله بريد بملاحظتك؛ ولا يتم إبلاغ الموظف."],
   assign_back_btn:["Assign","إسناد"], toast_assigned_back:["Assigned to {name}","أُسندت إلى {name}"],
   assigned_to:["Assigned to","مُسندة إلى"],
+  win_min:["Minimize","تصغير"], win_max:["Maximize","تكبير"], win_restore:["Restore size","استعادة الحجم"], win_open:["Open ticket","فتح التذكرة"],
   manager_short:["Manager","المدير"],
   search_people:["Search name, email or department…","ابحث بالاسم أو البريد أو الإدارة…"], u_signin:["Sign-in","تسجيل الدخول"],
   u_signed_in:["Signed in","سجّل الدخول"], u_never:["Not signed in yet","لم يسجّل الدخول بعد"], u_last:["last {d}","آخر مرة {d}"],
@@ -545,19 +546,34 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
   const [rej,setRej]=useState(false), [reason,setReason]=useState("");
   const [escOpen,setEscOpen]=useState(false), [escReason,setEscReason]=useState(""), [escPick,setEscPick]=useState("");
   const [backOpen,setBackOpen]=useState(false), [backTo,setBackTo]=useState(""), [backNote,setBackNote]=useState("");
+  /* Window size: normal / maximized (remembered for the next ticket) / minimized (a bar at the bottom). */
+  const lastWin=()=>{ try{ return localStorage.getItem("ithd_drawer")==="max"?"max":"normal"; }catch(_){ return "normal"; } };
+  const [winMode,setWinMode]=useState(lastWin);
+  const saveWin=m=>{ setWinMode(m); try{ localStorage.setItem("ithd_drawer",m); }catch(_){} };
   const escTo=CFG.escalateTarget, leadsToEscalate=CFG.people.filter(p=>p.active!==false&&isLeadRole(p.role)&&p.id!==me&&p.id!==tk.assignee), canEscalate=agent&&(isOpen(tk)||tk.status==="Resolved");
-  useEffect(()=>{setReply("");setInternal(false);setEmpEsc(false);setEmpEscText("");setEscPick("");setBackOpen(false);},[tk.id]);
+  useEffect(()=>{setReply("");setInternal(false);setEmpEsc(false);setEmpEscText("");setEscPick("");setBackOpen(false);setWinMode(lastWin());},[tk.id]);
   const c=cat(tk.cat), rq=person(tk.req)||{name:"—",dept:tk.dept};
   const run=async(action,data,okMsg)=>{ setBusy(true); try{ const r=await api(action,{id:tk.id,...data}); onChanged(r.ticket); if(okMsg) toast(okMsg); return true; }catch(x){ toast(x.message,"error"); return false; } finally{ setBusy(false); } };
   const send=async()=>{ if(!reply.trim())return; if(await run("reply",{text:reply.trim(),internal:agent&&internal},internal?t("toast_note"):t("toast_reply"))) setReply(""); };
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.84rem"}},e("span",{style:{color:"#8A8583"}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
   const ap=tk.approval, canDecide=ap&&ap.state==="pending"&&(ap.by===me||isLeadRole(role))&&!(mine&&!isLeadRole(role));
   const canReply=(agent||mine)&&!["Closed","Rejected"].includes(tk.status);
+  const winBtn={background:"none",border:"none",color:"#8A8583",fontSize:"1.05rem",padding:"2px 6px",lineHeight:1};
+  const winBtns=e("div",{style:{display:"flex",gap:2,alignItems:"center",flexShrink:0}},
+    e("button",{id:"win-min",onClick:()=>setWinMode("min"),"aria-label":t("win_min"),title:t("win_min"),style:winBtn},"–"),
+    e("button",{id:"win-max",onClick:()=>saveWin(winMode==="max"?"normal":"max"),"aria-label":winMode==="max"?t("win_restore"):t("win_max"),title:winMode==="max"?t("win_restore"):t("win_max"),style:winBtn},winMode==="max"?"❐":"⛶"),
+    e("button",{onClick:onClose,"aria-label":t("close"),style:{...winBtn,fontSize:"1.3rem"}},"✕"));
+  /* Minimized: a small bar at the bottom; the rest of the page stays usable. Click it to bring the ticket back. */
+  if(winMode==="min") return e("div",{id:"win-bar",role:"dialog","aria-label":tk.id,style:{position:"fixed",bottom:"calc(16px + env(safe-area-inset-bottom, 0px))",insetInlineEnd:16,zIndex:1000,width:"min(420px, calc(100vw - 32px))",background:"#1A1717",border:"1px solid #3A3231",borderRadius:12,boxShadow:"0 10px 30px #000a",display:"flex",alignItems:"center",gap:8,padding:"8px 8px 8px 14px"}},
+    e("button",{id:"win-restore-bar",onClick:()=>saveWin(lastWin()),title:t("win_open"),style:{flex:1,minWidth:0,background:"none",border:"none",color:"inherit",textAlign:"start",padding:0,display:"flex",gap:8,alignItems:"center"}},
+      e("span",{style:{fontFamily:"monospace",fontSize:"0.78rem",color:"#8A8583",flexShrink:0}},tk.id),e("span",{style:{fontWeight:600,fontSize:"0.88rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},U(tk.title))),
+    e("button",{onClick:()=>saveWin(lastWin()),"aria-label":t("win_open"),title:t("win_open"),style:winBtn},"▴"),
+    e("button",{onClick:onClose,"aria-label":t("close"),style:{...winBtn,fontSize:"1.2rem"}},"✕"));
   return e("div",null,
     e("div",{onClick:onClose,style:{position:"fixed",inset:0,background:"#00000066",zIndex:900}}),
-    e("div",{className:"drawer",role:"dialog","aria-label":tk.id,style:{position:"fixed",top:0,bottom:0,insetInlineEnd:0,width:600,background:"#12100F",borderInlineStart:"1px solid #332C2B",zIndex:1000,display:"flex",flexDirection:"column",paddingBottom:"env(safe-area-inset-bottom, 0px)"}},
+    e("div",{className:"drawer"+(winMode==="max"?" drawer-max":""),role:"dialog","aria-label":tk.id,style:{position:"fixed",top:0,bottom:0,insetInlineEnd:0,width:winMode==="max"?"100vw":600,background:"#12100F",borderInlineStart:"1px solid #332C2B",zIndex:1000,display:"flex",flexDirection:"column",paddingBottom:"env(safe-area-inset-bottom, 0px)"}},
       e("div",{style:{padding:"18px 22px",borderBottom:"1px solid #332C2B"}},
-        e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}},e("div",{style:{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}},e("span",{style:{fontFamily:"monospace",color:"#8A8583",fontSize:"0.8rem"}},tk.id),e(TypeB,{type:c.type}),tk.escalated&&isOpen(tk)&&agent&&e(Pill,{c:"#F59E0B"},t("escalated"))),e("button",{onClick:onClose,"aria-label":t("close"),style:{background:"none",border:"none",color:"#8A8583",fontSize:"1.3rem"}},"✕")),
+        e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}},e("div",{style:{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}},e("span",{style:{fontFamily:"monospace",color:"#8A8583",fontSize:"0.8rem"}},tk.id),e(TypeB,{type:c.type}),tk.escalated&&isOpen(tk)&&agent&&e(Pill,{c:"#F59E0B"},t("escalated"))),winBtns),
         e("div",{style:{fontSize:"1.2rem",fontWeight:700,marginBottom:10,overflowWrap:"anywhere"}},U(tk.title)),
         e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},e(PrioB,{p:tk.priority}),e(StatB,{s:tk.status}),e(Pill,{c:"#C9C6C4"},c.icon+" "+L(c.n)))),
       e("div",{style:{flex:1,overflowY:"auto",padding:"18px 22px"}},

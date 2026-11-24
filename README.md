@@ -76,6 +76,9 @@ Admins can add, rename, reorder and delete the options of these dropdowns, in En
 ### People: department and company sector
 In **Admin Console → Users & roles** you can search people and filter **Signed in** / **Not signed in yet** (with the last sign-in time). Each person has a **Department** and, next to it, a **Company sector** chosen from a fixed list: *Shell, Chipsy, Jammy*. The sector also shows as a column in the people table.
 
+### Ticket window size
+Next to ✕ in a ticket: **⛶ Maximize** (full screen; ❐ to go back), and **– Minimize**, which shrinks the ticket to a bar at the bottom (number and title) so the rest of the help desk stays usable; click the bar to bring it back. Maximized or normal is remembered for the next ticket.
+
 ### Mixed English / Arabic text
 Every text box takes its writing direction from what is typed: start in Arabic and it runs right-to-left, start in English and it runs left-to-right; in multi-line boxes each line decides for itself. Text people wrote (ticket titles, descriptions, messages, notes, device models, stock items, purchase-request items) is shown the same way, and the emails too. Email, phone, link and serial-number boxes always stay left-to-right. The page layout itself still follows the chosen language.
 
