@@ -392,3 +392,17 @@ update categories
 --     { "title": { "show", "label", "ph" }, "desc": { … } }. Empty = shown with the standard wording.
 -- ════════════════════════════════════════════════════════════
 alter table categories add column if not exists basics jsonb;
+
+-- ════════════════════════════════════════════════════════════
+-- 28. Attachments on ticket replies (upgrade-safe).
+--     Files are kept in a PRIVATE Supabase Storage bucket "ticket-files"; the app hands out
+--     short-lived links only to people allowed to see the ticket (internal notes: IT only).
+-- ════════════════════════════════════════════════════════════
+alter table ticket_messages add column if not exists attachments jsonb;
+do $$
+begin
+  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+    insert into storage.buckets (id, name, public) values ('ticket-files', 'ticket-files', false)
+    on conflict (id) do nothing;
+  end if;
+end $$;

@@ -76,6 +76,9 @@ Admins can add, rename, reorder and delete the options of these dropdowns, in En
 ### People: department and company sector
 In **Admin Console → Users & roles** you can search people and filter **Signed in** / **Not signed in yet** (with the last sign-in time). Each person has a **Department** and, next to it, a **Company sector** chosen from a fixed list: *Shell, Chipsy, Jammy*. The sector also shows as a column in the people table.
 
+### Attachments in replies
+In a ticket, **📎** next to *Send* attaches up to **5 files per reply** (3 MB each; photos are shrunk automatically). Employees and IT can attach; IT can also attach to internal notes. Files are stored in a **private** Supabase Storage bucket (`ticket-files`, created by `schema.sql`) and opened through short-lived links only by people who can see that message (internal notes: IT only). Photos and PDFs open in a new tab; other files download. Emails list the file names and point to the ticket. Program files (.exe, .bat, .js …) are refused.
+
 ### Ticket window size
 Next to ✕ in a ticket: **⛶ Maximize** (full screen; ❐ to go back), and **– Minimize**, which shrinks the ticket to a bar at the bottom (number and title) so the rest of the help desk stays usable; click the bar to bring it back. Maximized or normal is remembered for the next ticket.
 

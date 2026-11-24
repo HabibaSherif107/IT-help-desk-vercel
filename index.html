@@ -258,6 +258,8 @@ const S = {
   assign_back_btn:["Assign","إسناد"], toast_assigned_back:["Assigned to {name}","أُسندت إلى {name}"],
   assigned_to:["Assigned to","مُسندة إلى"],
   win_min:["Minimize","تصغير"], win_max:["Maximize","تكبير"], win_restore:["Restore size","استعادة الحجم"], win_open:["Open ticket","فتح التذكرة"],
+  att_add:["Attach files (up to 5, 3 MB each)","إرفاق ملفات (حتى 5، كل ملف 3 ميجابايت)"], att_max:["You can attach up to 5 files per reply.","يمكنك إرفاق 5 ملفات كحد أقصى في الرد."],
+  att_too_big:["“{n}” is larger than 3 MB. Please send a smaller file or a link.","الملف «{n}» أكبر من 3 ميجابايت. يُرجى إرسال ملف أصغر أو رابط."], att_open:["Open file","فتح الملف"], att_uploading:["Uploading…","جارٍ الرفع…"],
   manager_short:["Manager","المدير"],
   search_people:["Search name, email or department…","ابحث بالاسم أو البريد أو الإدارة…"], u_signin:["Sign-in","تسجيل الدخول"],
   u_signed_in:["Signed in","سجّل الدخول"], u_never:["Not signed in yet","لم يسجّل الدخول بعد"], u_last:["last {d}","آخر مرة {d}"],
@@ -539,6 +541,27 @@ function Queue({me,role,tickets,onOpen,selId}){
 }
 
 /* ═════════ Ticket detail ═════════ */
+/* ═════════ Attachments ═════════ */
+const fmtSize = n => n<1024 ? n+" B" : n<1048576 ? Math.round(n/1024)+" KB" : (n/1048576).toFixed(1)+" MB";
+const MAX_ATT = 3*1024*1024;
+/* Photos are shrunk in the browser (max 2000 px, JPEG) so phone pictures fit the 3 MB limit. */
+async function shrinkImage(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size<700*1024) return file;
+  try{ const img=await createImageBitmap(file); const sc=Math.min(1,2000/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",0.85)); if(!blob||blob.size>=file.size) return file;
+    return new File([blob],file.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"}); }catch(_){ return file; } }
+const toB64 = f => new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(",")[1]||""); r.onerror=()=>no(new Error("read")); r.readAsDataURL(f); });
+const fileIcon = type => /^image\//.test(type||"")?"🖼️":/pdf/.test(type||"")?"📕":/sheet|excel|csv/.test(type||"")?"📗":/word|document/.test(type||"")?"📘":"📄";
+/* Opens a file through a short-lived private link (the window opens first so pop-up blockers allow it). */
+function openAttachment(ticketId, f, toast){
+  const view=/^image\/|pdf|^text\//.test(f.type||"");   /* photos, PDFs, text: open in a new tab; anything else: download */
+  const w=view?window.open("about:blank","_blank"):null;
+  api("attachment-url",{id:ticketId,path:f.path,view}).then(r=>{
+    if(view){ if(w) w.location.href=r.url; else location.href=r.url; return; }
+    const a=document.createElement("a"); a.href=r.url; a.download=f.name||"file"; document.body.appendChild(a); a.click(); a.remove();
+  }).catch(x=>{ if(w) w.close(); toast(x.message,"error"); }); }
+
 function Drawer({tk,me,role,onClose,onChanged,toast}){
   const agent=isITRole(role), mine=tk.req===me;
   const [reply,setReply]=useState(""), [internal,setInternal]=useState(false), [busy,setBusy]=useState(false);
@@ -546,15 +569,22 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
   const [rej,setRej]=useState(false), [reason,setReason]=useState("");
   const [escOpen,setEscOpen]=useState(false), [escReason,setEscReason]=useState(""), [escPick,setEscPick]=useState("");
   const [backOpen,setBackOpen]=useState(false), [backTo,setBackTo]=useState(""), [backNote,setBackNote]=useState("");
+  const [att,setAtt]=useState([]), [uploading,setUploading]=useState(false), fileRef=useRef(null);
   /* Window size: normal / maximized (remembered for the next ticket) / minimized (a bar at the bottom). */
   const lastWin=()=>{ try{ return localStorage.getItem("ithd_drawer")==="max"?"max":"normal"; }catch(_){ return "normal"; } };
   const [winMode,setWinMode]=useState(lastWin);
   const saveWin=m=>{ setWinMode(m); try{ localStorage.setItem("ithd_drawer",m); }catch(_){} };
   const escTo=CFG.escalateTarget, leadsToEscalate=CFG.people.filter(p=>p.active!==false&&isLeadRole(p.role)&&p.id!==me&&p.id!==tk.assignee), canEscalate=agent&&(isOpen(tk)||tk.status==="Resolved");
-  useEffect(()=>{setReply("");setInternal(false);setEmpEsc(false);setEmpEscText("");setEscPick("");setBackOpen(false);setWinMode(lastWin());},[tk.id]);
+  useEffect(()=>{setReply("");setInternal(false);setEmpEsc(false);setEmpEscText("");setEscPick("");setBackOpen(false);setWinMode(lastWin());setAtt([]);},[tk.id]);
   const c=cat(tk.cat), rq=person(tk.req)||{name:"—",dept:tk.dept};
   const run=async(action,data,okMsg)=>{ setBusy(true); try{ const r=await api(action,{id:tk.id,...data}); onChanged(r.ticket); if(okMsg) toast(okMsg); return true; }catch(x){ toast(x.message,"error"); return false; } finally{ setBusy(false); } };
-  const send=async()=>{ if(!reply.trim())return; if(await run("reply",{text:reply.trim(),internal:agent&&internal},internal?t("toast_note"):t("toast_reply"))) setReply(""); };
+  const addFiles=list=>{ const add=[...list].map(f=>({file:f,name:f.name,size:f.size,k:Math.random()}));
+    setAtt(a=>{ const all=[...a,...add]; if(all.length>5) toast(t("att_max"),"error"); return all.slice(0,5); }); };
+  const send=async()=>{ if(!reply.trim()&&!att.length) return; setUploading(true);
+    try{ const files=[]; for(const a of att){ const f=await shrinkImage(a.file); if(f.size>MAX_ATT) throw new Error(t("att_too_big",{n:a.name}));
+        files.push(await api("upload-attachment",{id:tk.id,name:f.name,type:f.type||"application/octet-stream",data:await toB64(f)})); }
+      if(await run("reply",{text:reply.trim(),internal:agent&&internal,attachments:files},internal?t("toast_note"):t("toast_reply"))){ setReply(""); setAtt([]); } }
+    catch(x){ toast(x.message,"error"); } finally{ setUploading(false); } };
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.84rem"}},e("span",{style:{color:"#8A8583"}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
   const ap=tk.approval, canDecide=ap&&ap.state==="pending"&&(ap.by===me||isLeadRole(role))&&!(mine&&!isLeadRole(role));
   const canReply=(agent||mine)&&!["Closed","Rejected"].includes(tk.status);
@@ -615,13 +645,20 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
             e("span",{style:{color:"#8A8583",whiteSpace:"nowrap"}},(h.by?pname(h.by):t("system"))+" · "+ago(h.ts)))))),
         e("div",{style:{fontSize:"0.88rem",fontWeight:700,color:"#C9C6C4",margin:"6px 0 10px"}},t("conversation")),
         e("div",{style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:tk.req,size:28}),e("div",{style:{flex:1,minWidth:0,background:"#1A1717",border:"1px solid #332C2B",borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginBottom:4}},t("opened_ticket",{name:rq.name})+" · "+ago(tk.created)),e("div",{className:tk.desc?"ut-block":undefined,dir:tk.desc?"auto":undefined,style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:tk.desc?undefined:"#8A8583"}},tk.desc||t("no_desc")))),
-        tk.thread.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:m.by,size:28}),e("div",{style:{flex:1,minWidth:0,background:m.internal?"#422006":"#1A1717",border:"1px solid "+(m.internal?"#A16207":"#332C2B"),borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:m.internal?"#FCD34D":"#8A8583",marginBottom:4}},(m.internal?t("internal_note_lbl")+" · ":"")+pname(m.by)+" · "+ago(m.ts)),e("div",{className:"ut-block",dir:"auto",style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},m.text))))),
+        tk.thread.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,marginBottom:12}},e(Av,{id:m.by,size:28}),e("div",{style:{flex:1,minWidth:0,background:m.internal?"#422006":"#1A1717",border:"1px solid "+(m.internal?"#A16207":"#332C2B"),borderRadius:10,padding:"10px 12px"}},e("div",{style:{fontSize:"0.72rem",color:m.internal?"#FCD34D":"#8A8583",marginBottom:4}},(m.internal?t("internal_note_lbl")+" · ":"")+pname(m.by)+" · "+ago(m.ts)),e("div",{className:"ut-block",dir:"auto",style:{fontSize:"0.88rem",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},m.text),
+          (m.files||[]).length>0&&e("div",{className:"msg-files",style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:m.text?8:0}},(m.files||[]).map(f=>e("button",{key:f.path,onClick:()=>openAttachment(tk.id,f,toast),title:t("att_open"),
+            style:{display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"5px 10px",color:"#EDEBEA",fontSize:"0.8rem",maxWidth:"100%"}},
+            e("span",null,fileIcon(f.type)),e("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:220}},U(f.name)),e("span",{style:{color:"#8A8583",fontSize:"0.72rem"}},fmtSize(f.size||0))))))))),
       canReply&&e("div",{style:{borderTop:"1px solid #332C2B",padding:"12px 22px",background:"#151211"}},
         agent&&e("div",{style:{display:"flex",gap:8,marginBottom:8,alignItems:"center",flexWrap:"wrap"}},
           e("div",{style:{display:"flex",background:"#1A1717",borderRadius:8,border:"1px solid #332C2B",overflow:"hidden"}},[[t("reply_user"),false],[t("internal_note_lbl"),true]].map(([l,v])=>e("button",{key:String(v),"aria-pressed":internal===v,onClick:()=>setInternal(v),style:{border:"none",padding:"6px 12px",fontSize:"0.78rem",fontWeight:600,background:internal===v?(v?"#A16207":"#E11A22"):"transparent",color:internal===v?"#fff":"#8A8583"}},l))),
           CFG.canned.length>0&&e("select",{"aria-label":t("canned"),value:"",onChange:ev=>{if(ev.target.value!=="")setReply(L(CFG.canned[+ev.target.value].t));},style:{...IS,width:"auto",padding:"6px 10px",fontSize:"0.78rem"}},e("option",{value:""},t("canned")),CFG.canned.map((x,i)=>e("option",{key:x.id||i,value:i},L(x.l)))),
           CFG.kb.length>0&&e("select",{"aria-label":t("insert_article"),value:"",onChange:ev=>{const a=CFG.kb.find(k=>k.id===ev.target.value);if(a)setReply(r=>(r?r+"\n\n":"")+t("article_ref",{t:L(a.t),id:a.id}));},style:{...IS,width:"auto",padding:"6px 10px",fontSize:"0.78rem"}},e("option",{value:""},t("insert_article")),CFG.kb.map(a=>e("option",{key:a.id,value:a.id},L(a.t))))),
-        e("div",{style:{display:"flex",gap:8}},e("textarea",{id:"composer","aria-label":t("send"),rows:2,maxLength:5000,value:reply,onChange:ev=>setReply(ev.target.value),placeholder:agent?(internal?t("ph_internal"):t("ph_reply",{name:rq.name.split(" ")[0]})):t("ph_req"),style:{...IS,resize:"none",flex:1,borderColor:internal?"#A16207":"#332C2B"}}),e("button",{id:"send-btn",disabled:busy||!reply.trim(),onClick:send,style:{...BP,alignSelf:"stretch",background:internal?"#A16207":"#E11A22"}},t("send"))))),
+        att.length>0&&e("div",{className:"att-chips",style:{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}},att.map(a=>e("span",{key:a.k,style:{display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"4px 6px 4px 10px",fontSize:"0.78rem"}},
+          e("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:200}},U(a.name)),e("span",{style:{color:"#8A8583"}},fmtSize(a.size)),
+          e("button",{"aria-label":t("remove")+" "+a.name,disabled:uploading,onClick:()=>setAtt(x=>x.filter(y=>y.k!==a.k)),style:{background:"none",border:"none",color:"#FCA5A5",padding:"0 4px"}},"✕")))),
+        e("input",{ref:fileRef,id:"att-input",type:"file",multiple:true,style:{display:"none"},accept:"image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.log,.zip,.rar,.7z,.eml,.msg",onChange:ev=>{ addFiles(ev.target.files); ev.target.value=""; }}),
+        e("div",{style:{display:"flex",gap:8}},e("button",{id:"att-btn",type:"button",disabled:busy||uploading||att.length>=5,onClick:()=>fileRef.current&&fileRef.current.click(),title:t("att_add"),"aria-label":t("att_add"),style:{...BS,padding:"0 12px",fontSize:"1.1rem",alignSelf:"stretch"}},"📎"),e("textarea",{id:"composer","aria-label":t("send"),rows:2,maxLength:5000,value:reply,onChange:ev=>setReply(ev.target.value),placeholder:agent?(internal?t("ph_internal"):t("ph_reply",{name:rq.name.split(" ")[0]})):t("ph_req"),style:{...IS,resize:"none",flex:1,borderColor:internal?"#A16207":"#332C2B"}}),e("button",{id:"send-btn",disabled:busy||uploading||(!reply.trim()&&!att.length),onClick:send,style:{...BP,alignSelf:"stretch",background:internal?"#A16207":"#E11A22"}},t("send"))))),
     resolveOpen&&e(Modal,{title:t("resolve_title",{id:tk.id}),onClose:()=>setResolveOpen(false),w:480},e("label",{style:LS,htmlFor:"fix-note"},t("fix_q")+" *"),e("textarea",{id:"fix-note",rows:4,value:resNote,onChange:ev=>setResNote(ev.target.value),placeholder:t("fix_ph"),style:{...IS,marginBottom:12}}),e("div",{style:{fontSize:"0.78rem",color:"#8A8583",marginBottom:16}},t("fix_hint")),
       e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:()=>setResolveOpen(false),style:BS},t("cancel")),e("button",{disabled:busy||!resNote.trim(),onClick:async()=>{ if(await run("resolve",{note:resNote.trim()},t("toast_resolved"))){setResolveOpen(false);setResNote("");} },style:{...BP,background:"#059669"}},t("mark_resolved")))),
     backOpen&&(()=>{ const cands=CFG.people.filter(p=>p.active!==false&&isITRole(p.role)&&p.id!==tk.assignee).sort((a,b)=>(a.role==="agent"?0:1)-(b.role==="agent"?0:1)||a.name.localeCompare(b.name));

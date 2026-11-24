@@ -80,7 +80,16 @@ class Q {
   }
   then(a, b) { return this.run().then(a, b); }
 }
+// Supabase Storage stand-in: files kept in memory, "signed" links served by the test server at /__file.
+const storedFiles = new Map();
+const fakeStorage = { from: bucket => ({
+  upload: async (path, buf, o) => { if (bucket !== "ticket-files") return { data: null, error: { message: "Bucket not found" } };
+    if (storedFiles.has(path)) return { data: null, error: { message: "The resource already exists" } };
+    storedFiles.set(path, { buf, type: (o && o.contentType) || "application/octet-stream" }); return { data: { path }, error: null }; },
+  createSignedUrl: async (path, secs, o) => storedFiles.has(path) ? { data: { signedUrl: `${BASE}/__file?path=${encodeURIComponent(path)}&dl=${encodeURIComponent((o && o.download) || "")}` }, error: null } : { data: null, error: { message: "Object not found" } },
+}) };
 const fakeSupabase = {
+  storage: fakeStorage,
   from: t => new Q(t),
   rpc: async n => { try { return { data: (await pool.query(`select ${n}() as r`)).rows[0].r, error: null }; } catch (e) { return { data: null, error: { message: e.message } }; } },
 };
@@ -116,6 +125,8 @@ function serve() {
       try { await handlers[name](req, res); } catch (e) { res.statusCode = 500; res.end(JSON.stringify({ error: e.message })); }
       return;
     }
+    if (u.pathname === "/__file") { const f = storedFiles.get(u.searchParams.get("path")); if (!f) { res.statusCode = 404; return res.end("not found"); }
+      res.setHeader("Content-Type", f.type); if (u.searchParams.get("dl")) res.setHeader("Content-Disposition", `attachment; filename="${u.searchParams.get("dl")}"`); return res.end(f.buf); }
     if (u.pathname === "/__mails") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(mails.map(m => ({ to: m.to, subject: m.subject, text: m.text, html: m.html })))); }
     res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(fs.readFileSync(ROOT + "/index.html"));
   }).listen(PORT);
@@ -768,6 +779,33 @@ async function tests() {
   await call("karim@dar.test", "escalate", { id: bk, reason: "Again", to: PP["omar@dar.test"].id });
   r = await call("omar@dar.test", "update-ticket", { id: bk, assignee: PP["karim@dar.test"].id });
   ok(r.status === 200 && !r.body.ticket.escalated, "handing an escalated ticket to a technician with the normal Assignee dropdown also clears the escalation");
+
+  // ── Attachments on replies ───────────────────────────────────
+  r = await call("sara@dar.test", "create-ticket", { ticket: { category_id: "other", title: "Files test", description: "x" } });
+  const ft = r.body.ticket.id;
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").toString("base64");
+  r = await call("sara@dar.test", "upload-attachment", { id: ft, name: "screen shot.png", type: "image/png", data: png });
+  const up1 = r.body;
+  ok(r.status === 200 && up1.path.startsWith(ft + "/") && up1.name === "screen shot.png" && up1.size === 16, "the employee uploads a file to their ticket");
+  ok((await call("sara@dar.test", "upload-attachment", { id: ft, name: "virus.exe", type: "application/octet-stream", data: png })).status === 400, "program files can't be attached");
+  ok((await call("sara@dar.test", "upload-attachment", { id: ft, name: "big.pdf", type: "application/pdf", data: Buffer.alloc(3 * 1024 * 1024 + 1).toString("base64") })).status === 400, "files over 3 MB are refused");
+  ok((await call("mona@dar.test", "upload-attachment", { id: ft, name: "x.png", type: "image/png", data: png })).status === 403, "someone who can't see the ticket can't upload to it");
+  n0 = mails.length;
+  r = await call("sara@dar.test", "reply", { id: ft, text: "", attachments: [up1] });
+  ok(r.status === 200 && r.body.ticket.thread.slice(-1)[0].files[0].name === "screen shot.png", "a reply can be just an attachment");
+  ok(mails.slice(n0).some(m => m.text.includes("📎 screen shot.png")), "the email says a file was attached (the file itself stays private)");
+  ok((await call("sara@dar.test", "reply", { id: ft, text: "hi", attachments: [{ path: "IT-9999/x-evil.png", name: "evil.png" }] })).body.ticket.thread.slice(-1)[0].files.length === 0, "files from another ticket can't be slipped into a reply");
+  r = await call("sara@dar.test", "attachment-url", { id: ft, path: up1.path });
+  const fileRes = await realFetch(r.body.url);
+  ok(r.status === 200 && fileRes.status === 200 && Buffer.from(await fileRes.arrayBuffer()).toString("base64") === png, "the employee opens the file through a short-lived private link");
+  ok((await call("mona@dar.test", "attachment-url", { id: ft, path: up1.path })).status === 403, "others can't get a link");
+  // internal note attachments: IT only
+  const up2 = (await call("karim@dar.test", "upload-attachment", { id: ft, name: "log.txt", type: "text/plain", data: Buffer.from("secret log").toString("base64") })).body;
+  r = await call("karim@dar.test", "reply", { id: ft, text: "Server log", internal: true, attachments: [up2] });
+  ok(r.body.ticket.thread.slice(-1)[0].files[0].name === "log.txt", "IT can attach files to internal notes");
+  ok((await call("sara@dar.test", "attachment-url", { id: ft, path: up2.path })).status === 404 && !(await call("sara@dar.test", "list-tickets")).body.find(x => x.id === ft).thread.some(m => (m.files || []).some(f => f.name === "log.txt")), "employees can't see or open files on internal notes");
+  ok((await call("karim@dar.test", "attachment-url", { id: ft, path: up2.path })).status === 200, "…IT can");
+  ok((await call("karim@dar.test", "reply", { id: ft, text: "x", attachments: [up1, up1, up1, up1, up1, up1] })).status === 400, "at most 5 files per reply");
 
   // ── New Joiner / Leaver form ─────────────────────────────────
   const ob = (fields) => call("sara@dar.test", "create-ticket", { ticket: { category_id: "onboard", title: "People change", description: "x", fields } });

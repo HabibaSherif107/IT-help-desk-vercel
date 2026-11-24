@@ -34,9 +34,16 @@ async function getEvents(ids) {
   if (!ids.length) return [];
   return check(await supabase.from("ticket_events").select("*").in("ticket_id", ids)) || [];
 }
-async function addMessage(ticketId, authorId, body, internal) {
-  check(await supabase.from("ticket_messages").insert({ ticket_id: ticketId, author_id: authorId, body: str(body, 5000), internal: !!internal }));
+async function addMessage(ticketId, authorId, body, internal, attachments) {
+  check(await supabase.from("ticket_messages").insert({ ticket_id: ticketId, author_id: authorId, body: str(body, 5000), internal: !!internal,
+    ...(attachments && attachments.length ? { attachments } : {}) }));
 }
+// ── Attachments (private Supabase Storage bucket) ─────────────
+const FILES_BUCKET = "ticket-files";
+const MAX_FILE = 3 * 1024 * 1024;   // per file, after the browser shrinks photos (the request itself must stay under ~4.5 MB)
+const MAX_FILES = 5;
+const BLOCKED_EXT = /\.(exe|bat|cmd|com|msi|scr|js|vbs|ps1|sh|jar|apk|dll|html?|svg)$/i;
+const storageErr = e => { const m = (e && e.message) || ""; return /bucket/i.test(m) && /not.*found/i.test(m) ? "File storage isn't set up yet: run the latest schema.sql in Supabase." : "The file couldn't be stored: " + m; };
 async function patchTicket(id, patch) {
   check(await supabase.from("tickets").update({ ...patch, updated_at: nowIso() }).eq("id", id));
 }
@@ -396,7 +403,7 @@ module.exports = async function handler(req, res) {
     }
 
     // ── Actions on one ticket ─────────────────────────────────
-    const TICKET_ACTIONS = ["reply", "update-ticket", "resolve", "confirm", "reopen", "approve", "reject", "escalate", "assign-back"];
+    const TICKET_ACTIONS = ["reply", "update-ticket", "resolve", "confirm", "reopen", "approve", "reject", "escalate", "assign-back", "upload-attachment", "attachment-url"];
     if (TICKET_ACTIONS.includes(action)) {
       const t = await getTicketRow(body.id);
       if (!t) return fail(res, 404, "Ticket not found.");
@@ -404,13 +411,47 @@ module.exports = async function handler(req, res) {
       if (!a.see) return fail(res, 403, "You can't open this ticket.");
       const mine = t.requester_id === viewer.id;
 
+      // Upload one file for a reply on this ticket. Returns what the reply should send back.
+      if (action === "upload-attachment") {
+        if (!isIT(role) && !mine) return fail(res, 403, "Only the employee who raised the ticket and IT can add files.");
+        if (["Closed", "Rejected"].includes(t.status)) return fail(res, 400, "This ticket is closed.");
+        const name = str(body.name, 120).trim().replace(/[\\/]+/g, "_") || "file";
+        if (BLOCKED_EXT.test(name)) return fail(res, 400, "This type of file can't be attached.");
+        const buf = Buffer.from(String(body.data || ""), "base64");
+        if (!buf.length) return fail(res, 400, "The file is empty.");
+        if (buf.length > MAX_FILE) return fail(res, 400, "Each file must be 3 MB or smaller.");
+        const type = /^[\w.+-]+\/[\w.+-]+$/.test(body.type || "") ? body.type : "application/octet-stream";
+        const safe = name.replace(/[^\w.\-]+/g, "_").slice(-80);
+        const path = `${t.id}/${require("crypto").randomBytes(8).toString("hex")}-${safe}`;
+        const up = await supabase.storage.from(FILES_BUCKET).upload(path, buf, { contentType: type, upsert: false });
+        if (up.error) return fail(res, 400, storageErr(up.error));
+        return res.status(200).json({ path, name, size: buf.length, type });
+      }
+      // A short-lived link to open a file, only for people who can see the message it's on.
+      if (action === "attachment-url") {
+        const path = str(body.path, 300);
+        const msgs = check(await supabase.from("ticket_messages").select("internal, attachments").eq("ticket_id", t.id)) || [];
+        const ok = msgs.some(m => (a.internal || !m.internal) && (m.attachments || []).some(f => f.path === path));
+        if (!ok) return fail(res, 404, "File not found.");
+        const f = msgs.flatMap(m => m.attachments || []).find(x => x.path === path);
+        // view: open in the browser (photos, PDFs); otherwise download with the original file name
+        const sig = await supabase.storage.from(FILES_BUCKET).createSignedUrl(path, 300, body.view ? undefined : { download: f.name });
+        if (sig.error) return fail(res, 400, storageErr(sig.error));
+        return res.status(200).json({ url: sig.data.signedUrl });
+      }
+
       if (action === "reply") {
         const text = str(body.text, 5000).trim();
-        if (!text) return fail(res, 400, "Write a message first.");
+        // Attachments must have been uploaded to this ticket first (upload-attachment).
+        const files = (Array.isArray(body.attachments) ? body.attachments : []).slice(0, MAX_FILES)
+          .filter(f => f && typeof f.path === "string" && f.path.startsWith(t.id + "/") && !f.path.includes(".."))
+          .map(f => ({ path: f.path, name: str(f.name, 120), size: Number(f.size) || 0, type: str(f.type, 100) }));
+        if (Array.isArray(body.attachments) && body.attachments.length > MAX_FILES) return fail(res, 400, "Attach at most 5 files per reply.");
+        if (!text && !files.length) return fail(res, 400, "Write a message first.");
         if (!isIT(role) && !mine) return fail(res, 403, "Only the employee who raised the ticket and IT can reply.");
         if (["Closed", "Rejected"].includes(t.status)) return fail(res, 400, "This ticket is closed.");
         const internal = isIT(role) && !!body.internal;
-        await addMessage(t.id, viewer.id, text, internal);
+        await addMessage(t.id, viewer.id, text, internal, files);
         const patch = {};
         if (isIT(role) && !internal && ["New", "Assigned"].includes(t.status)) patch.status = "In Progress";
         if (isIT(role) && !t.assignee_id && t.status !== "Pending Approval") { patch.assignee_id = viewer.id; if (t.status === "New") patch.status = internal ? "Assigned" : "In Progress"; }
@@ -423,8 +464,10 @@ module.exports = async function handler(req, res) {
         }
         if (!internal) {
           const fresh = await getTicketRow(t.id), ctx = await emailCtx(fresh);
-          if (isIT(role)) await IT.notify("reply_to_requester", fresh, ctx, ctx.requester && ctx.requester.email, { text });
-          else await IT.notify("reply_to_it", fresh, ctx, (ctx.assignee && ctx.assignee.email) || ctx.fallback, { text });
+          // Files aren't sent by email (they're private): the email lists them and points to the ticket.
+          const withFiles = (text || "") + (files.length ? `${text ? "\n\n" : ""}📎 ${files.map(f => f.name).join(", ")}\n(Open the ticket in the Help Desk to view the attachment${files.length > 1 ? "s" : ""} / افتح التذكرة في مكتب الدعم لعرض المرفقات)` : "");
+          if (isIT(role)) await IT.notify("reply_to_requester", fresh, ctx, ctx.requester && ctx.requester.email, { text: withFiles });
+          else await IT.notify("reply_to_it", fresh, ctx, (ctx.assignee && ctx.assignee.email) || ctx.fallback, { text: withFiles });
         }
         return res.status(200).json({ ticket: await shapedOne(viewer, role, t.id) });
       }

@@ -289,7 +289,7 @@ function shapeTicket(t, messages, includeInternal, events) {
       .map(ev => ({ by: ev.actor_id, ts: ms(ev.created_at), type: ev.type, d: parseDetail(ev.detail) })) : undefined,
     thread: (messages || []).filter(m => includeInternal || !m.internal)
       .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-      .map(m => ({ by: m.author_id, ts: ms(m.created_at), text: m.body, internal: !!m.internal })),
+      .map(m => ({ by: m.author_id, ts: ms(m.created_at), text: m.body, internal: !!m.internal, files: (m.attachments || []).map(f => ({ path: f.path, name: f.name, size: f.size, type: f.type })) })),
   };
 }
 
