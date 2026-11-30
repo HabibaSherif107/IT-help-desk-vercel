@@ -76,6 +76,13 @@ Admins can add, rename, reorder and delete the options of these dropdowns, in En
 ### People: department and company sector
 In **Admin Console → Users & roles** you can search people and filter **Signed in** / **Not signed in yet** (with the last sign-in time). Each person has a **Department** and, next to it, a **Company sector** chosen from a fixed list: *Shell, Chipsy, Jammy*. The sector also shows as a column in the people table.
 
+### Weekly report (IT managers and admins)
+**📈 Weekly report** in the menu shows everything that changed in one week (Sunday → Saturday; ← / → to move between weeks, or pick any dates):
+- **Summary:** tickets opened / resolved / escalated and approvals decided; purchase requests submitted / approved / received; stock units in and out and items added; devices added, handed over, returned and retired / deleted; people added; settings changes. Click a box to show only that area.
+- **One log of every change**, newest first, with when, the area, what changed and who did it: ticket history, purchase-request steps (with totals), stock quantity changes (with the reason), stock items added / edited / deleted, devices added / edited / deleted / handed over / returned, people added or edited, and every Admin Console change. Filter by area, person or text.
+- **🖨 Print** gives a one-page report; **⬇ Download (Excel)** saves the log as a CSV that opens in Excel (Arabic included).
+Changes made before this feature existed only appear where they were already recorded (tickets, device hand-overs, stock quantities).
+
 ### Attachments in replies
 In a ticket, **📎** next to *Send* attaches up to **5 files per reply** (3 MB each; photos are shrunk automatically). Employees and IT can attach; IT can also attach to internal notes. Files are stored in a **private** Supabase Storage bucket (`ticket-files`, created by `schema.sql`) and opened through short-lived links only by people who can see that message (internal notes: IT only). Photos and PDFs open in a new tab; other files download. Emails list the file names and point to the ticket. Program files (.exe, .bat, .js …) are refused.
 

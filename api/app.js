@@ -236,11 +236,14 @@ module.exports = async function handler(req, res) {
       if (body.isNew) {
         const newId = check(await supabase.rpc("next_asset_id"));   // devices are numbered automatically
         check(await supabase.from("assets").insert({ ...row, id: newId }));
+        await IT.logActivity(viewer.id, "assets", "added", newId, `Added device ${newId} · ${row.model}`, `أضاف جهاز ${newId} · ${row.model}`);
         if (owner) await supabase.from("asset_events").insert({ asset_id: newId, from_id: null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
       } else {
-        const existing = check(await supabase.from("assets").select("id, owner_id").eq("id", str(a.id, 40)).maybeSingle());
+        const existing = check(await supabase.from("assets").select("id, owner_id, status, model").eq("id", str(a.id, 40)).maybeSingle());
         if (!existing) return fail(res, 404, "Device not found.");
         check(await supabase.from("assets").update(row).eq("id", existing.id));
+        const stTxt = existing.status !== row.status ? ` (status: ${existing.status} → ${row.status})` : "";
+        await IT.logActivity(viewer.id, "assets", row.status === "retired" && existing.status !== "retired" ? "retired" : "edited", existing.id, `Edited device ${existing.id} · ${row.model}${stTxt}`, `عدّل الجهاز ${existing.id} · ${row.model}${stTxt}`);
         if ((existing.owner_id || null) !== owner) await supabase.from("asset_events").insert({ asset_id: existing.id, from_id: existing.owner_id || null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
       }
       const rows = check(await supabase.from("assets").select("*").order("id")) || [];
@@ -295,9 +298,68 @@ module.exports = async function handler(req, res) {
       const tag = str(body.id, 40);
       const used = check(await supabase.from("tickets").select("id").eq("asset_id", tag).limit(1)) || [];
       if (used.length) return fail(res, 400, "This device has tickets. Set its status to Retired instead.");
+      const gone = check(await supabase.from("assets").select("id, model").eq("id", tag).maybeSingle());
       check(await supabase.from("assets").delete().eq("id", tag));
+      if (gone) await IT.logActivity(viewer.id, "assets", "deleted", tag, `Deleted device ${tag} · ${gone.model}`, `حذف الجهاز ${tag} · ${gone.model}`);
       const rows = check(await supabase.from("assets").select("*").order("id")) || [];
       return res.status(200).json(rows.map(IT.shapeAsset));
+    }
+
+    // ── Weekly report: everything that changed between two moments, in one list (IT managers / admins) ──
+    if (action === "weekly-report") {
+      if (!isLead(role)) return fail(res, 403, "Only IT managers and admins can see the report.");
+      const from = new Date(body.from), to = new Date(body.to);
+      if (isNaN(from) || isNaN(to) || to <= from || to - from > 400 * 86400000) return fail(res, 400, "Choose a valid date range (up to about a year).");
+      const F = from.toISOString(), T = to.toISOString();
+      const rng = tbl => supabase.from(tbl).select("*").gte("created_at", F).lt("created_at", T);
+      const [members, tev, aev, mv, act] = await Promise.all([IT.loadUsers(), rng("ticket_events").then(check), rng("asset_events").then(check), rng("stock_movements").then(check), rng("activity_log").then(check)]);
+      const inR = ts => ts && ts >= F && ts < T;
+      const nm = id => (members.find(m => m.id === id) || {}).name || "";
+      const ids = (rows, k) => [...new Set((rows || []).map(r => r[k]).filter(Boolean))];
+      const byId = async (tbl, cols, list) => list.length ? (check(await supabase.from(tbl).select(cols).in("id", list)) || []) : [];
+      const [tk, devs, items] = await Promise.all([byId("tickets", "id, title", ids(tev, "ticket_id")), byId("assets", "id, model, type", ids(aev, "asset_id")), byId("stock_items", "id, name", ids(mv, "item_id"))]);
+      const out = [];
+      const iso = v => "\u2068" + v + "\u2069";   // keeps an English name / number in place inside an Arabic sentence
+      const push = (ts, area, actn, by, ref, en, ar) => out.push({ ts: new Date(ts).getTime(), area, action: actn, by: by || null, ref: ref || "", en, ar });
+      // Tickets: their own history
+      for (const e of tev || []) {
+        let d = e.detail; try { const j = JSON.parse(d); if (j && typeof j === "object") d = j; } catch (_) {}
+        const de = typeof d === "object" && d ? d.en : String(d || e.type), da = typeof d === "object" && d ? d.ar : de;
+        const title = (tk.find(x => x.id === e.ticket_id) || {}).title || "";
+        push(e.created_at, "tickets", e.type, e.actor_id, e.ticket_id, `${e.ticket_id} “${title}”: ${de}`, `${iso(e.ticket_id)} «${iso(title)}»: ${da}`);
+      }
+      // Devices handed over / returned
+      for (const e of aev || []) {
+        const dv = devs.find(x => x.id === e.asset_id) || {};
+        const f = e.from_id ? nm(e.from_id) : "IT stock", t2 = e.to_id ? nm(e.to_id) : "IT stock";
+        const fa = e.from_id ? nm(e.from_id) : "مخزن التقنية", ta = e.to_id ? nm(e.to_id) : "مخزن التقنية";
+        push(e.created_at, "assets", e.to_id ? "handed-over" : "returned", e.actor_id, e.asset_id, `${e.asset_id} · ${dv.model || ""}: ${f} → ${t2}${e.note ? " — " + e.note : ""}`, `${iso(e.asset_id + " · " + (dv.model || ""))}: من ${iso(fa)} إلى ${iso(ta)}${e.note ? " — " + iso(e.note) : ""}`);
+      }
+      // Stock quantity changes
+      for (const m of mv || []) {
+        const it = (items.find(x => x.id === m.item_id) || {}).name || "(deleted item)";
+        const sign = m.change > 0 ? "+" + m.change : String(m.change);
+        const rAr = m.pr_id ? "تم الاستلام من طلب الشراء " + m.pr_id : m.reason === "Opening stock" ? "رصيد افتتاحي" : (m.reason || "");
+        const rEn = m.pr_id ? "Received from purchase request " + m.pr_id : (m.reason || "");
+        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign)} (الآن ${m.quantity_after}) — ${rAr}`);
+      }
+      // Everything else that was recorded in the change log
+      for (const a of act || []) push(a.created_at, a.area, a.action, a.actor_id, a.ref, a.en, a.ar);
+      // People added (from their account), unless already in the change log
+      for (const u of members.filter(u => inR(u.created_at))) if (!(act || []).some(a => a.area === "users" && a.action === "added" && a.ref === u.email))
+        push(u.created_at, "users", "added", null, u.email, `${u.name} (${u.email}) joined the help desk`, `انضم ${u.name} (${u.email}) إلى مكتب الدعم`);
+      out.sort((a, b) => b.ts - a.ts);
+      const count = (area, acts) => out.filter(x => x.area === area && (!acts || acts.includes(x.action))).length;
+      const sumMv = sgn => (mv || []).filter(m => sgn > 0 ? m.change > 0 : m.change < 0).reduce((s2, m) => s2 + Math.abs(m.change), 0);
+      const summary = {
+        ticketsOpened: count("tickets", ["created"]), ticketsResolved: count("tickets", ["resolved"]), ticketsClosed: count("tickets", ["closed"]),
+        ticketsEscalated: count("tickets", ["escalated"]), approvalsDecided: count("tickets", ["approved", "rejected"]),
+        prsSubmitted: count("purchases", ["submitted"]), prsApproved: count("purchases", ["approved"]), prsReceived: count("purchases", ["received"]),
+        stockIn: sumMv(1), stockOut: sumMv(-1), stockItemsAdded: count("stock", ["added"]),
+        devicesAdded: count("assets", ["added"]), devicesHandedOver: count("assets", ["handed-over"]), devicesReturned: count("assets", ["returned"]), devicesRetired: count("assets", ["retired", "deleted"]),
+        peopleAdded: count("users", ["added"]), settingsChanged: count("settings"),
+      };
+      return res.status(200).json({ from: from.getTime(), to: to.getTime(), summary, entries: out.slice(0, 5000), truncated: out.length > 5000 });
     }
 
     // Leaver form: the devices currently assigned (in Assets) to the person with this email,
@@ -788,6 +850,32 @@ module.exports = async function handler(req, res) {
       } else {
         return fail(res, 400, "Unknown action");
       }
+      // Weekly report: record what the admin changed.
+      try {
+        const nm = o => (o && (o.en || o.ar)) || "";
+        const SECT = { autoAssign: ["General", "عام"], approvalMode: ["General", "عام"], approverId: ["General", "عام"], escalateTo: ["General", "عام"], employeeEscalateTo: ["General", "عام"],
+          kbSuggest: ["General", "عام"], supportCcUpdates: ["General", "عام"], greeting: ["Help Center texts", "نصوص مركز المساعدة"], heroSub: ["Help Center texts", "نصوص مركز المساعدة"],
+          prio: ["Priority & questions", "الأولوية والأسئلة"], impacts: ["Priority & questions", "الأولوية والأسئلة"], urgencies: ["Priority & questions", "الأولوية والأسئلة"], matrix: ["Priority & questions", "الأولوية والأسئلة"], statuses: ["Statuses", "الحالات"] };
+        const u = body.user || {}, c = body.category || {}, d = body.dept || {};
+        const L2 = {
+          "admin-save-settings": () => { const ss = [...new Set(Object.keys(body.values || {}).map(k => (SECT[k] || [k, k]).join("|")))].map(x => x.split("|"));
+            return ["settings", "edited", null, `Changed settings: ${ss.map(x => x[0]).join(", ")}`, `غيّر الإعدادات: ${ss.map(x => x[1]).join("، ")}`]; },
+          "admin-save-lists": () => ["settings", "edited", null, "Changed the dropdown lists", "غيّر القوائم المنسدلة"],
+          "admin-save-user": () => u.id ? ["users", "edited", u.email, `Edited person ${u.name} (${u.email}) · role: ${u.role}${u.active === false ? " · turned off" : ""}`, `عدّل بيانات ${u.name} (${u.email}) · الدور: ${u.role}${u.active === false ? " · موقوف" : ""}`]
+                                       : ["users", "added", u.email, `Added person ${u.name} (${u.email}) · role: ${u.role}`, `أضاف ${u.name} (${u.email}) · الدور: ${u.role}`],
+          "admin-save-dept": () => ["settings", d.id ? "edited" : "added", nm(d.n), `${d.id ? "Edited" : "Added"} department ${nm(d.n)}`, `${d.id ? "عدّل" : "أضاف"} الإدارة ${d.n && d.n.ar || nm(d.n)}`],
+          "admin-delete-dept": () => ["settings", "deleted", body.id, `Deleted department ${body.id}`, `حذف الإدارة ${body.id}`],
+          "admin-save-category": () => ["settings", "edited", c.id, `Saved category ${nm(c.n)}`, `حفظ الفئة ${c.n && c.n.ar || nm(c.n)}`],
+          "admin-toggle-category": () => ["settings", "edited", body.id, `${body.active ? "Showed" : "Hid"} category ${body.id}`, `${body.active ? "أظهر" : "أخفى"} الفئة ${body.id}`],
+          "admin-reorder-categories": () => ["settings", "edited", null, "Reordered the categories", "أعاد ترتيب الفئات"],
+          "admin-delete-category": () => ["settings", "deleted", body.id, `Deleted category ${body.id}`, `حذف الفئة ${body.id}`],
+          "admin-save-canned": () => ["settings", "edited", null, `Saved canned reply ${nm((body.item || {}).l)}`, `حفظ الرد الجاهز ${nm((body.item || {}).l)}`],
+          "admin-delete-canned": () => ["settings", "deleted", null, "Deleted a canned reply", "حذف ردًا جاهزًا"],
+          "admin-save-kb": () => ["settings", "edited", (body.article || {}).id, `Saved knowledge-base article ${nm((body.article || {}).t)}`, `حفظ مقالة المعرفة ${nm((body.article || {}).t)}`],
+          "admin-delete-kb": () => ["settings", "deleted", body.id, `Deleted knowledge-base article ${body.id}`, `حذف مقالة المعرفة ${body.id}`],
+        }[action];
+        if (L2) { const [area, act, ref, en, ar] = L2(); await IT.logActivity(viewer.id, area, act, ref, en, ar); }
+      } catch (e) { console.error("admin log:", e.message); }
       return res.status(200).json(await IT.loadConfig(viewer));
     }
 

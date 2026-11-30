@@ -43,6 +43,13 @@ async function listPRs() {
 async function getPR(id) { return check(await supabase.from("purchase_requests").select("*").eq("id", str(id, 40)).maybeSingle()); }
 
 // Every request gets its own running number: PR-00001, PR-00002 … (database sequence, never reused).
+// Total of a request (for the Weekly report lines).
+async function prTotal(id) {
+  const ls = check(await supabase.from("purchase_request_lines").select("quantity, unit_price").eq("pr_id", id)) || [];
+  return money(ls.reduce((s, l) => s + Number(l.quantity) * Number(l.unit_price), 0));
+}
+const prLog = async (viewer, action, id, en, ar) => IT.logActivity(viewer.id, "purchases", action, id, `${id}: ${en} · ${await prTotal(id)} EGP`, `${id}: ${ar} · ${await prTotal(id)} جنيه`);
+
 async function nextRef() {
   return check(await supabase.rpc("next_pr_id"));
 }
@@ -118,11 +125,13 @@ async function handle(action, { body, viewer, role, me }) {
       const q = it.quantity === "" || it.quantity == null ? 0 : int(it.quantity);
       if (!Number.isInteger(q) || q < 0 || q > 1000000) return bad("The quantity must be a whole number (0 or more).");
       const ins = check(await supabase.from("stock_items").insert({ ...row, quantity: q }).select("id").single());
+      await IT.logActivity(viewer.id, "stock", "added", name, `Added stock item ${name} (quantity ${q})`, `أضاف صنف المخزون ${name} (الكمية ${q})`);
       if (q > 0) await supabase.from("stock_movements").insert({ item_id: ins.id, change: q, quantity_after: q, reason: "Opening stock", actor_id: viewer.id });
     } else {
       const ex = check(await supabase.from("stock_items").select("id").eq("id", str(it.id, 40)).maybeSingle());
       if (!ex) return bad("Item not found.", 404);
       check(await supabase.from("stock_items").update(row).eq("id", ex.id));   // quantity only changes through "Adjust"
+      await IT.logActivity(viewer.id, "stock", "edited", name, `Edited stock item ${name}`, `عدّل صنف المخزون ${name}`);
     }
     return { body: await listStock() };
   }
@@ -142,7 +151,9 @@ async function handle(action, { body, viewer, role, me }) {
 
   if (action === "delete-stock-item") {
     if (!isLead(role)) return bad("Only the IT manager or an admin can delete stock items.", 403);
+    const goneItem = check(await supabase.from("stock_items").select("name, quantity").eq("id", str(body.id, 40)).maybeSingle());
     check(await supabase.from("stock_items").delete().eq("id", str(body.id, 40)));
+    if (goneItem) await IT.logActivity(viewer.id, "stock", "deleted", goneItem.name, `Deleted stock item ${goneItem.name} (had ${goneItem.quantity})`, `حذف صنف المخزون ${goneItem.name} (كان ${goneItem.quantity})`);
     return { body: await listStock() };
   }
 
@@ -168,6 +179,7 @@ async function handle(action, { body, viewer, role, me }) {
       check(await supabase.from("purchase_requests").insert({ id, notes, status: "draft", created_by: viewer.id }));
     }
     check(await supabase.from("purchase_request_lines").insert(cl.lines.map(l => ({ ...l, pr_id: id }))));
+    await prLog(viewer, p.id ? "edited" : "added", id, p.id ? "edited" : "created", p.id ? "عُدّل" : "أُنشئ");
     return { body: { id, prs: await listPRs() } };
   }
 
@@ -182,6 +194,7 @@ async function handle(action, { body, viewer, role, me }) {
       decided_by: null, decided_at: null, decision_note: null, updated_at: nowIso() }).eq("id", pr.id));
     const users = await IT.loadUsers();
     const approvers = users.filter(u => u.active !== false && isLead(itRoleOf(u)) && u.id !== viewer.id).map(u => u.email);
+    await prLog(viewer, "submitted", pr.id, "submitted for approval", "أُرسل للموافقة");
     await emailPR("submitted", { ...pr, id: pr.id }, approvers, { by: me.name });
     return { body: await listPRs() };
   }
@@ -192,6 +205,7 @@ async function handle(action, { body, viewer, role, me }) {
     if (pr.submitted_by === viewer.id && role !== "admin") return bad("Another manager or an admin must approve a request you submitted.", 403);
     const approve = !!body.approve, note = str(body.note, 500).trim();
     if (!approve && !note) return bad("Give a reason for rejecting.");
+    await prLog(viewer, approve ? "approved" : "rejected", pr.id, approve ? "approved" : "rejected" + (note ? ` (${note})` : ""), approve ? "تمت الموافقة" : "رُفض" + (note ? ` (${note})` : ""));
     check(await supabase.from("purchase_requests").update({ status: approve ? "approved" : "rejected", decided_by: viewer.id, decided_at: nowIso(),
       decision_note: note || null, updated_at: nowIso() }).eq("id", pr.id));
     const users = await IT.loadUsers();
@@ -203,6 +217,7 @@ async function handle(action, { body, viewer, role, me }) {
   if (action === "order-pr") {
     if (pr.status !== "approved") return bad("Only approved requests can be marked as ordered.");
     check(await supabase.from("purchase_requests").update({ status: "ordered", ordered_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
+    await prLog(viewer, "ordered", pr.id, "ordered from the supplier", "طُلب من المورد");
     return { body: await listPRs() };
   }
 
@@ -233,13 +248,16 @@ async function handle(action, { body, viewer, role, me }) {
       if (!l.stock_item_id) check(await supabase.from("purchase_request_lines").update({ stock_item_id: item.id }).eq("id", l.id));   // remember where it went
     }
     check(await supabase.from("purchase_requests").update({ status: "received", received_by: viewer.id, received_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
+    await prLog(viewer, "received", pr.id, "received; items added to stock", "تم الاستلام وأُضيفت الأصناف للمخزون");
     return { body: { prs: await listPRs(), items: await listStock() } };
   }
 
   if (action === "delete-pr") {
     if (!["draft", "rejected"].includes(pr.status)) return bad("Only drafts or rejected requests can be deleted.");
     if (pr.created_by !== viewer.id && !isLead(role)) return bad("Only the person who created it or the IT manager can delete it.", 403);
+    const delTotal = await prTotal(pr.id);
     check(await supabase.from("purchase_requests").delete().eq("id", pr.id));
+    await IT.logActivity(viewer.id, "purchases", "deleted", pr.id, `${pr.id}: deleted (${pr.status}) · ${delTotal} EGP`, `${pr.id}: حُذف (${pr.status}) · ${delTotal} جنيه`);
     return { body: await listPRs() };
   }
   return null;

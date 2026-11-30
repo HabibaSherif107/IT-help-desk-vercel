@@ -177,6 +177,12 @@ function pickEscalationTarget(settings, users) {
   return adm ? adm.id : null;
 }
 
+// ── Change log (Weekly report). Never blocks the action it records. ──
+async function logActivity(actorId, area, action, ref, en, ar) {
+  try { await supabase.from("activity_log").insert({ actor_id: actorId || null, area, action, ref: ref ? String(ref).slice(0, 120) : null, en: String(en).slice(0, 500), ar: String(ar).slice(0, 500) }); }
+  catch (e) { console.error("activity log:", e.message); }
+}
+
 // ── Small validators ──────────────────────────────────────────
 const str = (v, max) => String(v == null ? "" : v).slice(0, max);
 const bi = (v, max = 300) => ({ en: str(v && v.en, max).trim(), ar: str(v && v.ar, max).trim() });
@@ -356,7 +362,7 @@ async function notify(kind, t, ctx, toList, extra = {}, logKind) {
 }
 
 module.exports = {
-  supabase, SUPPORT_EMAIL, IT_ROLES, STATUSES, OPEN_STATES, PRIOS, DEFAULT_SETTINGS, isOpenStatus, customStatuses,
+  supabase, logActivity, SUPPORT_EMAIL, IT_ROLES, STATUSES, OPEN_STATES, PRIOS, DEFAULT_SETTINGS, isOpenStatus, customStatuses,
   itRoleOf, isIT, isLead, pickEscalationTarget, pickEmployeeEscalationTarget, ASSET_TYPES, ASSET_STATUSES, ASSET_LOCATIONS, COMPANY_SECTORS, shapeAsset, cleanSpecs, SPEC_TYPES, DEFAULT_LISTS, LIST_KEYS, LIST_USAGE, inList, listLabel, dateStr, STOCK_CATEGORIES, STOCK_STATUSES, PR_STATUSES, str, bi, isColor, check, SetupRequired,
   loadUsers, loadSettings, loadConfig, shapeTicket, notify, buildEmail,
 };

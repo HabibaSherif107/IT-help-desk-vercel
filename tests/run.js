@@ -40,6 +40,7 @@ class Q {
   eq(c, v) { this.f.push([c, "=", v]); return this; }
   neq(c, v) { this.f.push([c, "<>", v]); return this; }
   lt(c, v) { this.f.push([c, "<", v]); return this; }
+  gte(c, v) { this.f.push([c, ">=", v]); return this; }
   in(c, v) { this.f.push([c, "in", v]); return this; }
   order(c, o) { this.o.push(`"${c}" ${o && o.ascending === false ? "desc" : "asc"}`); return this; }
   limit(n) { this.lim = n; return this; }
@@ -806,6 +807,36 @@ async function tests() {
   ok((await call("sara@dar.test", "attachment-url", { id: ft, path: up2.path })).status === 404 && !(await call("sara@dar.test", "list-tickets")).body.find(x => x.id === ft).thread.some(m => (m.files || []).some(f => f.name === "log.txt")), "employees can't see or open files on internal notes");
   ok((await call("karim@dar.test", "attachment-url", { id: ft, path: up2.path })).status === 200, "…IT can");
   ok((await call("karim@dar.test", "reply", { id: ft, text: "x", attachments: [up1, up1, up1, up1, up1, up1] })).status === 400, "at most 5 files per reply");
+
+  // ── Weekly report ────────────────────────────────────────────
+  const wkFrom = new Date(Date.now() - 6 * 86400000).toISOString(), wkTo = new Date(Date.now() + 60000).toISOString();
+  await call("hany@dar.test", "admin-save-user", { user: { name: "Report Person", email: "report.person@dar.test", role: "requester", active: true } });
+  r = await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "laptop", model: "Report Laptop", status: "in_stock" } });
+  const rl = r.body.find(a => a.model === "Report Laptop");
+  await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...rl, status: "repair" } });
+  await call("omar@dar.test", "delete-asset", { id: rl.id });
+  r = await call("karim@dar.test", "save-stock-item", { isNew: true, item: { name: "Report Mouse", category: "accessories", quantity: 4 } });
+  const rmouse = r.body.find(i => i.name === "Report Mouse");
+  await call("karim@dar.test", "adjust-stock", { id: rmouse.id, change: -1, reason: "Given to Sara" });
+  await call("hany@dar.test", "admin-save-settings", { values: { kbSuggest: true } });
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Report cable", qty: 2, price: 50 }] } });
+  const rpr = r.body.id; await call("karim@dar.test", "submit-pr", { id: rpr }); await call("omar@dar.test", "decide-pr", { id: rpr, approve: true });
+  ok((await call("karim@dar.test", "weekly-report", { from: wkFrom, to: wkTo })).status === 403, "only IT managers and admins can see the weekly report");
+  ok((await call("omar@dar.test", "weekly-report", { from: wkTo, to: wkFrom })).status === 400, "the date range is checked");
+  r = await call("omar@dar.test", "weekly-report", { from: wkFrom, to: wkTo });
+  const rep = r.body, has = (area, re) => rep.entries.some(x => x.area === area && re.test(x.en));
+  ok(r.status === 200 && rep.entries.length > 20, "the report gathers this week's changes into one list");
+  ok(has("tickets", /IT-\d+ “.+”: Ticket created/) && has("tickets", /Escalated/), "tickets: created, escalated, … (from ticket history, with the title)");
+  ok(has("assets", new RegExp("Added device " + rl.id)) && has("assets", new RegExp("Edited device " + rl.id + ".*repair")) && has("assets", new RegExp("Deleted device " + rl.id)), "devices: added, edited (status change) and deleted");
+  ok(has("assets", /→/), "devices handed over / returned (from the hand-over history)");
+  ok(has("stock", /Added stock item Report Mouse/) && has("stock", /Report Mouse: -1 \(now 3\) — Given to Sara/), "stock: item added and quantity changes with the reason");
+  ok(has("purchases", new RegExp(rpr + ": submitted for approval · 100.00 EGP")) && has("purchases", new RegExp(rpr + ": approved")), "purchase requests: created, submitted, approved (with the total)");
+  ok(has("users", /Added person Report Person/) && has("settings", /Changed settings: General/), "people added and settings changes");
+  ok(rep.entries.every(x => x.ar && x.en) && rep.entries.some(x => /أضاف جهاز/.test(x.ar)), "every line is in English and Arabic");
+  ok(rep.summary.ticketsOpened > 0 && rep.summary.devicesAdded >= 1 && rep.summary.stockOut >= 1 && rep.summary.prsSubmitted >= 1 && rep.summary.peopleAdded >= 1 && rep.summary.settingsChanged >= 1, "the summary counts this week's changes");
+  ok(rep.entries.every((x, i, a) => i === 0 || a[i - 1].ts >= x.ts), "newest change first");
+  const old = (await call("omar@dar.test", "weekly-report", { from: "2020-01-01T00:00:00Z", to: "2020-01-08T00:00:00Z" })).body;
+  ok(old.entries.length === 0 && old.summary.ticketsOpened === 0, "a week with no activity is empty");
 
   // ── New Joiner / Leaver form ─────────────────────────────────
   const ob = (fields) => call("sara@dar.test", "create-ticket", { ticket: { category_id: "onboard", title: "People change", description: "x", fields } });

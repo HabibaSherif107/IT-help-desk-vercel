@@ -406,3 +406,21 @@ begin
     on conflict (id) do nothing;
   end if;
 end $$;
+
+-- ════════════════════════════════════════════════════════════
+-- 29. Change log for the Weekly report (upgrade-safe): one row per change that isn't already
+--     recorded elsewhere (devices, stock items, purchase requests, people, settings …).
+--     Ticket history, device hand-overs and stock quantity changes come from their own tables.
+-- ════════════════════════════════════════════════════════════
+create table if not exists activity_log (
+  id         uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  actor_id   uuid references users(id) on delete set null,
+  area       text not null,          -- assets | stock | purchases | users | settings
+  action     text not null,          -- added | edited | deleted | submitted | approved | …
+  ref        text,                   -- device / item / request number, person, …
+  en         text not null,
+  ar         text not null
+);
+alter table activity_log enable row level security;
+create index if not exists activity_log_time on activity_log (created_at);
