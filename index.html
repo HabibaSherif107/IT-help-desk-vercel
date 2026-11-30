@@ -272,6 +272,13 @@ const S = {
   rep_search:["Search the log…","ابحث في السجل…"], rep_all_areas:["All areas","كل الأقسام"], rep_anyone:["Anyone","أي شخص"], rep_count:["{n} changes","{n} تغيير"],
   rep_csv:["⬇ Download (Excel)","⬇ تنزيل (Excel)"], rep_none:["Nothing changed in these dates.","لا توجد تغييرات في هذه التواريخ."],
   rep_truncated:["Showing the latest 5,000 changes; choose fewer dates to see everything.","يظهر آخر 5000 تغيير؛ اختر تواريخ أقل لرؤية الكل."], loading_short:["Loading…","جارٍ التحميل…"],
+  sn_title:["Serial numbers","الأرقام التسلسلية"], sn_count:["{n} of {q} units have a serial number","{n} من {q} وحدة لها رقم تسلسلي"], sn_none:["No serial numbers yet.","لا توجد أرقام تسلسلية بعد."],
+  sn_remove:["Remove (typed by mistake)","إزالة (أُدخل بالخطأ)"], sn_remove_q:["Remove serial number {s}? The unit stays in stock.","إزالة الرقم التسلسلي {s}؟ تبقى الوحدة في المخزون."],
+  sn_add_ph:["Serial numbers for the {n} unit(s) without one, one per line","أرقام تسلسلية لـ {n} وحدة بدون رقم، رقم في كل سطر"], sn_add_btn:["Add serial numbers","إضافة الأرقام"],
+  sn_in_lbl:["Serial numbers of the new units (optional, one per line)","الأرقام التسلسلية للوحدات الجديدة (اختياري، رقم في كل سطر)"], sn_in_ph:["e.g. CN-0F3H2K\nCN-0F3H2L","مثال: CN-0F3H2K\nCN-0F3H2L"],
+  sn_out_lbl:["Which units are leaving?","أي الوحدات ستُصرف؟"], sn_out_hint:["Tick the serial numbers of the units you're taking out.","ضع علامة على الأرقام التسلسلية للوحدات المصروفة."],
+  sn_new_lbl:["Serial numbers (optional, one per unit)","الأرقام التسلسلية (اختياري، رقم لكل وحدة)"], sn_new_hint:["One per line. Leave empty if this item has no serial numbers.","رقم في كل سطر. اتركه فارغًا إن لم يكن للصنف أرقام تسلسلية."],
+  sn_in_window:["Managed in the item's window (add, take out, correct).","تُدار من نافذة الصنف (إضافة، صرف، تصحيح)."],
   manager_short:["Manager","المدير"],
   search_people:["Search name, email or department…","ابحث بالاسم أو البريد أو الإدارة…"], u_signin:["Sign-in","تسجيل الدخول"],
   u_signed_in:["Signed in","سجّل الدخول"], u_never:["Not signed in yet","لم يسجّل الدخول بعد"], u_last:["last {d}","آخر مرة {d}"],
@@ -1188,7 +1195,7 @@ const SF=[["created","df_added",i=>i.created],["updated","df_changed",i=>i.updat
 function StockView({items,onOpen,onAdd,onRestock}){
   const [q,setQ]=useState(""), [fc,setFc]=useState(""), [fs,setFs]=useState(""), [df,setDf]=useDateFilter(SF);
   const ql=q.toLowerCase();
-  const rows=items.filter(i=>dateOk(df,i,SF)&&(!fc||i.category===fc)&&(!fs||i.status===fs)&&(!q||[i.name,i.model,i.serial,i.notes,stockCat(i.category)].join(" ").toLowerCase().includes(ql)));
+  const rows=items.filter(i=>dateOk(df,i,SF)&&(!fc||i.category===fc)&&(!fs||i.status===fs)&&(!q||[i.name,i.model,...(i.serials||[]).map(x=>x.serial),i.notes,stockCat(i.category)].join(" ").toLowerCase().includes(ql)));
   const low=items.filter(i=>i.status==="low").length, out=items.filter(i=>i.status==="out").length;
   const cols="minmax(190px,2.2fr) minmax(120px,1.2fr) minmax(80px,.7fr) minmax(80px,.7fr) minmax(110px,1fr)";
   const cell={minWidth:0,overflowWrap:"anywhere"};
@@ -1207,7 +1214,7 @@ function StockView({items,onOpen,onAdd,onRestock}){
     e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:620}},
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_item"),t("h_category"),t("h_qty"),t("h_min"),t("status")].map((h,i)=>e("span",{key:i,style:cell},h))),
       rows.map((i,n)=>e("button",{key:i.id,className:"hov",onClick:()=>onOpen(i.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
-        e("div",{style:cell},e("div",{style:{fontWeight:600}},U(i.name)),(i.model||i.serial||i.notes)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},U([i.model,i.serial?"SN "+i.serial:"",i.notes].filter(Boolean).join(" · ")))),
+        e("div",{style:cell},e("div",{style:{fontWeight:600}},U(i.name)),(i.model||(i.serials||[]).length||i.notes)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},U([i.model,(i.serials||[]).length?"SN: "+i.serials.slice(0,3).map(x=>x.serial).join(", ")+(i.serials.length>3?" +"+(i.serials.length-3):""):"",i.notes].filter(Boolean).join(" · ")))),
         e("span",{style:cell},stockCat(i.category)),
         e("span",{style:{...cell,fontWeight:700,fontVariantNumeric:"tabular-nums",color:i.status==="out"?"#EF4444":i.status==="low"?"#F59E0B":"#EDEBEA"}},i.quantity),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums",color:"#8A8583"}},i.min==null?"—":i.min),
@@ -1215,28 +1222,51 @@ function StockView({items,onOpen,onAdd,onRestock}){
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
-function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest}){
+function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSerials,onRemoveSerial}){
   const [hist,setHist]=useState(null), [dir,setDir]=useState(-1), [n,setN]=useState(""), [why,setWhy]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
-  useEffect(()=>{ setHist(null); api("stock-history",{id:it.id}).then(setHist).catch(()=>setHist([])); },[it.id,it.quantity]);
+  const [inSn,setInSn]=useState(""), [outIds,setOutIds]=useState([]), [newSn,setNewSn]=useState(""), [snErr,setSnErr]=useState("");
+  useEffect(()=>{ setHist(null); api("stock-history",{id:it.id}).then(setHist).catch(()=>setHist([])); },[it.id,it.quantity,(it.serials||[]).length]);
+  const sns=it.serials||[], noSn=it.quantity-sns.length;
+  const snList=txt=>txt.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+  const toggleOut=id=>setOutIds(x=>{ const next=x.includes(id)?x.filter(y=>y!==id):[...x,id]; if((parseInt(n,10)||0)<next.length) setN(String(next.length)); return next; });
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
-  const save=async()=>{ setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why); setN(""); setWhy(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const save=async()=>{ setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why,dir>0?{serials:snList(inSn)}:{serialIds:outIds}); setN(""); setWhy(""); setInSn(""); setOutIds([]); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const addSn=async()=>{ setBusy(true); setSnErr(""); try{ await onAddSerials(snList(newSn)); setNewSn(""); }catch(x){ setSnErr(x.message); } finally{ setBusy(false); } };
+  const chip={display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"4px 6px 4px 10px",fontSize:"0.8rem",fontFamily:"monospace"};
   return e(Modal,{title:e("span",null,"📦 ",U(it.name)),onClose,w:620},
-    row(t("h_category"),stockCat(it.category)),row(t("s_model"),it.model||"—"),row(t("a_serial"),it.serial||"—"),
+    row(t("h_category"),stockCat(it.category)),row(t("s_model"),it.model||"—"),
     row(t("s_qty"),e("b",{style:{fontVariantNumeric:"tabular-nums"}},it.quantity)),row(t("s_min"),it.min==null?"—":it.min),
     row(t("status"),e(StockStatus,{s:it.status})),it.notes?row(t("a_notes"),U(it.notes)):null,
+    e("div",{id:"sn-section",style:{margin:"14px 0 0"}},
+      e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6,flexWrap:"wrap"}},
+        e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700}},t("sn_title")),e("span",{style:{fontSize:"0.78rem",color:"#8A8583"}},t("sn_count",{n:sns.length,q:it.quantity}))),
+      sns.length?e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},sns.map(x=>e("span",{key:x.id,className:"sn-chip",style:chip},x.serial,
+        e("button",{"aria-label":t("sn_remove")+" "+x.serial,title:t("sn_remove"),disabled:busy,onClick:()=>{ if(confirm(t("sn_remove_q",{s:x.serial}))) onRemoveSerial(x.id).catch(er=>setSnErr(er.message)); },style:{background:"none",border:"none",color:"#FCA5A5",padding:"0 4px",fontFamily:"inherit"}},"✕")))):
+        e("div",{style:{fontSize:"0.82rem",color:"#6B6563"}},t("sn_none")),
+      noSn>0&&e("div",{style:{display:"flex",gap:8,alignItems:"flex-start",marginTop:8,flexWrap:"wrap"}},
+        e("textarea",{id:"sn-add",rows:1,dir:"ltr",value:newSn,onChange:ev=>setNewSn(ev.target.value),placeholder:t("sn_add_ph",{n:noSn}),style:{...IS,flex:"1 1 260px",resize:"vertical",fontFamily:"monospace",padding:"8px 10px"}}),
+        e("button",{id:"sn-add-btn",disabled:busy||!newSn.trim(),onClick:addSn,style:BSm},t("sn_add_btn"))),
+      e(ErrBox,{text:snErr})),
     e("div",{style:{...card,background:"#151211",padding:"12px 14px",margin:"16px 0"}},
       e("div",{style:{fontSize:"0.85rem",fontWeight:700,marginBottom:10}},t("adjust")),
       e("div",{className:"g3",style:{display:"grid",gridTemplateColumns:"minmax(0,1.5fr) minmax(0,.7fr) minmax(0,2fr)",gap:10,alignItems:"end"}},
         e("div",{role:"group",style:{display:"flex",gap:6}},[[1,"adj_add"],[-1,"adj_remove"]].map(([d,l])=>e("button",{key:d,id:"adj-"+(d>0?"add":"remove"),"aria-pressed":dir===d,onClick:()=>setDir(d),style:{...BSm,flex:1,minHeight:42,whiteSpace:"nowrap",padding:"6px 8px",background:dir===d?(d>0?"#064E3B":"#7F1D1D"):"#231F1E",color:dir===d?"#fff":"#C9C6C4"}},t(l)))),
         e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"adj-n"},t("adj_count")),e("input",{id:"adj-n",type:"number",min:1,inputMode:"numeric",value:n,onChange:ev=>setN(ev.target.value),style:IS})),
         e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"adj-why"},t("adj_reason")),e("input",{id:"adj-why",value:why,placeholder:t("adj_reason_ph"),onChange:ev=>setWhy(ev.target.value),style:IS}))),
+      dir>0&&e("div",{style:{marginTop:10}},e("label",{style:LS,htmlFor:"adj-sn"},t("sn_in_lbl")),
+        e("textarea",{id:"adj-sn",rows:2,dir:"ltr",value:inSn,onChange:ev=>{ setInSn(ev.target.value); const c=snList(ev.target.value).length; if(c>(parseInt(n,10)||0)) setN(String(c)); },placeholder:t("sn_in_ph"),style:{...IS,resize:"vertical",fontFamily:"monospace"}})),
+      dir<0&&sns.length>0&&e("div",{id:"adj-out-sn",style:{marginTop:10}},e("div",{style:LS},t("sn_out_lbl")),
+        e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},sns.map(x=>e("label",{key:x.id,style:{...chip,cursor:"pointer",padding:"5px 10px",background:outIds.includes(x.id)?"#7F1D1D":"#231F1E"}},
+          e("input",{type:"checkbox",checked:outIds.includes(x.id),onChange:()=>toggleOut(x.id),style:{width:16,height:16,accentColor:"#E11A22"}}),x.serial))),
+        e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:6}},t("sn_out_hint"))),
       e("div",{style:{marginTop:10}},e(ErrBox,{text:err})),
       e("div",{style:{display:"flex",justifyContent:"flex-end"}},e("button",{id:"adj-save",disabled:busy||!n||!why.trim(),onClick:save,style:BP},busy?t("saving"):t("adj_btn")))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"6px 0 8px"}},t("movements")),
     hist==null?e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…"):!hist.length?e(Empty,{text:t("no_movements")}):
       e("div",{style:{maxHeight:220,overflowY:"auto"}},hist.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,alignItems:"baseline",padding:"7px 4px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem",flexWrap:"wrap"}},
         e("b",{style:{color:m.change>0?"#34D399":"#FCA5A5",fontVariantNumeric:"tabular-nums",minWidth:44}},(m.change>0?"+":"")+m.change),
-        e("span",{style:{flex:"1 1 180px",minWidth:0,overflowWrap:"anywhere"}},m.pr?t("mv_received",{id:m.pr}):m.reason==="Opening stock"?t("mv_opening"):U(m.reason)),
+        e("span",{style:{flex:"1 1 180px",minWidth:0,overflowWrap:"anywhere"}},m.pr?t("mv_received",{id:m.pr}):m.reason==="Opening stock"?t("mv_opening"):U(m.reason),
+          (m.serials||[]).length>0&&e("span",{dir:"ltr",style:{color:"#8A8583",fontFamily:"monospace",fontSize:"0.75rem",marginInlineStart:6}},"SN: "+m.serials.join(", "))),
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},(m.by?pname(m.by)+" · ":"")+fmtDate(m.ts)+" · "+t("qty_now",{n:m.after}))))),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:18,flexWrap:"wrap"}},
       isLeadRole(role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
@@ -1252,7 +1282,8 @@ function StockEditor({i0,isNew,onSave,onClose,busy,err}){
       field("se-name",t("s_name")+" *",e("input",{id:"se-name",value:it.name,onChange:ev=>set("name",ev.target.value),style:IS})),
       field("se-cat",t("h_category")+" *",e("select",{id:"se-cat",value:it.category,onChange:ev=>set("category",ev.target.value),style:IS},Object.keys(CFG.stockCategories||{}).map(k=>e("option",{key:k,value:k},stockCat(k))))),
       field("se-model",t("s_model"),e("input",{id:"se-model",value:it.model,onChange:ev=>set("model",ev.target.value),style:IS})),
-      field("se-serial",t("serial_opt"),e("input",{id:"se-serial",dir:"ltr",value:it.serial||"",onChange:ev=>set("serial",ev.target.value),style:IS})),
+      isNew?field("se-serials",t("sn_new_lbl"),e("textarea",{id:"se-serials",rows:2,dir:"ltr",value:it.serials||"",onChange:ev=>{ const v=ev.target.value; const c=v.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).length; setIt(x=>({...x,serials:v,quantity:c>(parseInt(x.quantity,10)||0)?String(c):x.quantity})); },placeholder:t("sn_in_ph"),style:{...IS,resize:"vertical",fontFamily:"monospace"}}),t("sn_new_hint"))
+           :field("se-serials",t("sn_title"),e("div",{style:{...IS,opacity:.7,fontSize:"0.82rem"}},t("sn_in_window"))),
       isNew?field("se-qty",t("s_qty"),e("input",{id:"se-qty",type:"number",min:0,inputMode:"numeric",value:it.quantity,onChange:ev=>set("quantity",ev.target.value),style:IS}))
            :field("se-qty",t("s_qty"),e("input",{id:"se-qty",value:it.quantity,disabled:true,style:{...IS,opacity:.6}}),t("qty_edit_note")),
       field("se-min",t("s_min"),e("input",{id:"se-min",type:"number",min:0,inputMode:"numeric",value:it.min==null?"":it.min,onChange:ev=>set("min",ev.target.value),style:IS}),t("s_min_hint"))),
@@ -1577,7 +1608,7 @@ function App(){
   else if(cur==="assets") body=e(Assets,{assets,tickets,onOpenAsset:setAssetSel,onAdd:()=>{setAErr("");setAssetEd({isNew:true,item:{id:"",type:"laptop",model:"",serial:"",owner:null,location:"",received:"",empPriority:"",status:"in_stock",purchased:"",hasWarranty:false,warranty:"",notes:""}});}});
   else if(cur==="stock") body=e(StockView,{items:stock,onOpen:setStockSel,
     onRestock:list=>{ if(!list.length) return; setAErr(""); go("purchases");
-      setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serial:"",quantity:0,min:"",notes:""}});}});
+      setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serials:"",quantity:0,min:"",notes:""}});}});
   else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
   else if(cur==="report") body=e(WeeklyReport,{toast});
   else if(cur==="admin") body=e(Admin,{setCfg,toast,onKB:setKb});
@@ -1606,7 +1637,9 @@ function App(){
     assetDel&&e(Confirm,{text:t("confirm_delete_device",{id:assetDel}),busy:aBusy,onClose:()=>setAssetDel(null),onYes:async()=>{
       setABusy(true); try{ setAssets(await api("delete-asset",{id:assetDel})); setAssetSel(null); toast(t("toast_device_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setAssetDel(null); } }}),
     selStock&&!stockEd&&e(StockModal,{it:selStock,role,onClose:()=>setStockSel(null),onEdit:()=>{setAErr("");setStockEd({isNew:false,item:selStock});},onDelete:()=>setStockDel(selStock),
-      onAdjust:async(change,reason)=>{ setStock(await api("adjust-stock",{id:selStock.id,change,reason})); toast(t("toast_adjusted")); },
+      onAdjust:async(change,reason,extra)=>{ setStock(await api("adjust-stock",{id:selStock.id,change,reason,...(extra||{})})); toast(t("toast_adjusted")); },
+      onAddSerials:async list=>{ setStock(await api("add-serials",{id:selStock.id,serials:list})); toast(t("saved")); },
+      onRemoveSerial:async id=>{ setStock(await api("remove-serial",{serialId:id})); toast(t("saved")); },
       onRequest:()=>{ const i=selStock, need=i.min!=null?Math.max(1,i.min*2-i.quantity):1; setStockSel(null); setAErr(""); go("purchases");
         setPrEd({item:{id:null,notes:"",lines:[{name:i.name+(i.model?" — "+i.model:""),link:"",qty:need,price:"",stock:i.id}]}}); }}),
     stockEd&&e(StockEditor,{i0:stockEd.item,isNew:stockEd.isNew,busy:aBusy,err:aErr,onClose:()=>setStockEd(null),onSave:async it=>{

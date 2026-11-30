@@ -341,7 +341,8 @@ module.exports = async function handler(req, res) {
         const sign = m.change > 0 ? "+" + m.change : String(m.change);
         const rAr = m.pr_id ? "تم الاستلام من طلب الشراء " + m.pr_id : m.reason === "Opening stock" ? "رصيد افتتاحي" : (m.reason || "");
         const rEn = m.pr_id ? "Received from purchase request " + m.pr_id : (m.reason || "");
-        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign)} (الآن ${m.quantity_after}) — ${rAr}`);
+        const sns = (m.serials || []).length ? ` (SN: ${m.serials.join(", ")})` : "";
+        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign}${sns} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign + sns)} (الآن ${m.quantity_after}) — ${rAr}`);
       }
       // Everything else that was recorded in the change log
       for (const a of act || []) push(a.created_at, a.area, a.action, a.actor_id, a.ref, a.en, a.ar);

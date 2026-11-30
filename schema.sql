@@ -424,3 +424,30 @@ create table if not exists activity_log (
 );
 alter table activity_log enable row level security;
 create index if not exists activity_log_time on activity_log (created_at);
+
+-- ════════════════════════════════════════════════════════════
+-- 30. Serial numbers per stock unit (upgrade-safe). One row per unit; a unit taken out of
+--     stock keeps its row (in_stock = false) with when / who / why. The same serial can't be
+--     in stock twice. Serials typed in the old single "Serial number" box move here once.
+-- ════════════════════════════════════════════════════════════
+create table if not exists stock_serials (
+  id         uuid primary key default gen_random_uuid(),
+  item_id    uuid not null references stock_items(id) on delete cascade,
+  serial     text not null,
+  in_stock   boolean not null default true,
+  added_at   timestamptz not null default now(),
+  added_by   uuid references users(id) on delete set null,
+  out_at     timestamptz,
+  out_by     uuid references users(id) on delete set null,
+  out_reason text
+);
+alter table stock_serials enable row level security;
+create index if not exists stock_serials_item on stock_serials (item_id);
+create unique index if not exists stock_serials_unique_in_stock on stock_serials (lower(serial)) where in_stock;
+alter table stock_movements add column if not exists serials jsonb;
+insert into stock_serials (item_id, serial)
+  select s.id, trim(s.serial) from stock_items s
+   where coalesce(trim(s.serial), '') <> '' and s.quantity > 0
+     and not exists (select 1 from stock_serials x where x.item_id = s.id and lower(x.serial) = lower(trim(s.serial)))
+on conflict do nothing;
+update stock_items set serial = null where serial is not null;

@@ -18,15 +18,32 @@ const int = v => (typeof v === "number" ? v : parseFloat(String(v == null ? "" :
 const stockStatus = (q, min) => (q <= 0 ? "out" : min != null && q <= min ? "low" : "in");
 const money = n => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function shapeItem(r) {
+function shapeItem(r, serials) {
   const min = r.min_level == null ? null : Number(r.min_level);
-  return { id: r.id, category: r.category, name: r.name, model: r.model || "", serial: r.serial || "", quantity: Number(r.quantity), min,
+  return { id: r.id, category: r.category, name: r.name, model: r.model || "", quantity: Number(r.quantity), min,
+    serials: (serials || []).filter(x => x.item_id === r.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)).map(x => ({ id: x.id, serial: x.serial })),
     notes: r.notes || "", status: stockStatus(Number(r.quantity), min), created: ms(r.created_at), updated: ms(r.updated_at) };
 }
 async function listStock() {
-  const rows = check(await supabase.from("stock_items").select("*").order("name")) || [];
-  return rows.map(shapeItem);
+  const [rows, serials] = await Promise.all([supabase.from("stock_items").select("*").order("name").then(check), inStockSerials()]);
+  return (rows || []).map(r => shapeItem(r, serials));
 }
+// ── Serial numbers per unit ───────────────────────────────────
+async function inStockSerials() { return check(await supabase.from("stock_serials").select("*").eq("in_stock", true)) || []; }
+// "SN1, SN2" / one per line → clean list; refuses duplicates in the list or serials already in stock anywhere.
+async function takeSerials(list) {
+  const raw = (Array.isArray(list) ? list : String(list || "").split(/[\n,;]+/)).map(x => str(x, 80).trim()).filter(Boolean);
+  if (raw.length > 500) return { error: "Too many serial numbers at once (500 max)." };
+  const seen = new Set();
+  for (const x of raw) { if (seen.has(x.toLowerCase())) return { error: `Serial number ${x} is in the list twice.` }; seen.add(x.toLowerCase()); }
+  if (raw.length) {
+    const taken = (await inStockSerials()).find(x => seen.has(x.serial.toLowerCase()));
+    if (taken) { const it = check(await supabase.from("stock_items").select("name").eq("id", taken.item_id).maybeSingle()) || {};
+      return { error: `Serial number ${taken.serial} is already in stock (${it.name || "another item"}).` }; }
+  }
+  return { list: raw };
+}
+const snTxt = l => l && l.length ? ` (SN: ${l.join(", ")})` : "";
 async function listPRs() {
   const prs = check(await supabase.from("purchase_requests").select("*").order("created_at", { ascending: false })) || [];
   const lines = prs.length ? check(await supabase.from("purchase_request_lines").select("*").in("pr_id", prs.map(p => p.id))) || [] : [];
@@ -99,7 +116,7 @@ async function emailPR(kind, pr, to, extra = {}) {
 
 // Returns null when the action isn't a stock / purchase-request action.
 async function handle(action, { body, viewer, role, me }) {
-  const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "delete-stock-item",
+  const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "add-serials", "remove-serial", "delete-stock-item",
     "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr"];
   if (!ACTIONS.includes(action)) return null;
   if (!isIT(role)) return bad("Only the IT team can use stock and purchase requests.", 403);
@@ -110,7 +127,7 @@ async function handle(action, { body, viewer, role, me }) {
   if (action === "stock-history") {
     const rows = check(await supabase.from("stock_movements").select("*").eq("item_id", str(body.id, 40))) || [];
     return { body: rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .map(m => ({ change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at) })) };
+      .map(m => ({ change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at), serials: m.serials || [] })) };
   }
 
   if (action === "save-stock-item") {
@@ -120,13 +137,18 @@ async function handle(action, { body, viewer, role, me }) {
     if (!IT.inList(await IT.loadSettings(), "stockCategories", it.category)) return bad("Choose a category.");
     let min = null;
     if (it.min !== "" && it.min != null) { min = int(it.min); if (!Number.isInteger(min) || min < 0 || min > 100000) return bad("The minimum level must be a whole number (0 or more)."); }
-    const row = { name, category: it.category, model: str(it.model, 120).trim() || null, serial: str(it.serial, 80).trim() || null, min_level: min, notes: str(it.notes, 500).trim() || null, updated_at: nowIso() };
+    const row = { name, category: it.category, model: str(it.model, 120).trim() || null, min_level: min, notes: str(it.notes, 500).trim() || null, updated_at: nowIso() };
     if (body.isNew) {
-      const q = it.quantity === "" || it.quantity == null ? 0 : int(it.quantity);
+      const sn = await takeSerials(it.serials != null ? it.serials : it.serial);   // optional: one serial number per unit
+      if (sn.error) return bad(sn.error);
+      let q = it.quantity === "" || it.quantity == null ? 0 : int(it.quantity);
       if (!Number.isInteger(q) || q < 0 || q > 1000000) return bad("The quantity must be a whole number (0 or more).");
+      if (q === 0 && sn.list.length) q = sn.list.length;
+      if (sn.list.length > q) return bad(`You entered ${sn.list.length} serial numbers but the quantity is ${q}.`);
       const ins = check(await supabase.from("stock_items").insert({ ...row, quantity: q }).select("id").single());
-      await IT.logActivity(viewer.id, "stock", "added", name, `Added stock item ${name} (quantity ${q})`, `أضاف صنف المخزون ${name} (الكمية ${q})`);
-      if (q > 0) await supabase.from("stock_movements").insert({ item_id: ins.id, change: q, quantity_after: q, reason: "Opening stock", actor_id: viewer.id });
+      if (sn.list.length) check(await supabase.from("stock_serials").insert(sn.list.map(x => ({ item_id: ins.id, serial: x, added_by: viewer.id }))));
+      await IT.logActivity(viewer.id, "stock", "added", name, `Added stock item ${name} (quantity ${q})${snTxt(sn.list)}`, `أضاف صنف المخزون ${name} (الكمية ${q})${snTxt(sn.list)}`);
+      if (q > 0) await supabase.from("stock_movements").insert({ item_id: ins.id, change: q, quantity_after: q, reason: "Opening stock", actor_id: viewer.id, ...(sn.list.length ? { serials: sn.list } : {}) });
     } else {
       const ex = check(await supabase.from("stock_items").select("id").eq("id", str(it.id, 40)).maybeSingle());
       if (!ex) return bad("Item not found.", 404);
@@ -144,8 +166,49 @@ async function handle(action, { body, viewer, role, me }) {
     if (!reason) return bad("Say why (e.g. “Given to Sara”, “Received from supplier”).");
     const after = Number(item.quantity) + change;
     if (after < 0) return bad(`Only ${item.quantity} in stock.`);
+    const mine = (await inStockSerials()).filter(x => x.item_id === item.id);
+    let moved = [];
+    if (change > 0) {   // adding: optionally the serial numbers of the new units
+      const sn = await takeSerials(body.serials);
+      if (sn.error) return bad(sn.error);
+      if (sn.list.length > change) return bad(`You entered ${sn.list.length} serial numbers but are adding ${change}.`);
+      if (sn.list.length) check(await supabase.from("stock_serials").insert(sn.list.map(x => ({ item_id: item.id, serial: x, added_by: viewer.id }))));
+      moved = sn.list;
+    } else {            // taking out: which serial numbers are leaving
+      const ids = Array.isArray(body.serialIds) ? body.serialIds.map(x => str(x, 40)) : [];
+      const pick = mine.filter(x => ids.includes(x.id));
+      if (pick.length !== ids.length) return bad("Some of the chosen serial numbers aren't in stock for this item.");
+      if (pick.length > -change) return bad(`You chose ${pick.length} serial numbers but are taking out ${-change}.`);
+      if (mine.length - pick.length > after) return bad(`${mine.length} units have serial numbers: choose which ${mine.length - after} ${mine.length - after === 1 ? "is" : "are"} leaving.`);
+      for (const x of pick) check(await supabase.from("stock_serials").update({ in_stock: false, out_at: nowIso(), out_by: viewer.id, out_reason: reason }).eq("id", x.id));
+      moved = pick.map(x => x.serial);
+    }
     check(await supabase.from("stock_items").update({ quantity: after, updated_at: nowIso() }).eq("id", item.id));
-    await supabase.from("stock_movements").insert({ item_id: item.id, change, quantity_after: after, reason, actor_id: viewer.id });
+    await supabase.from("stock_movements").insert({ item_id: item.id, change, quantity_after: after, reason, actor_id: viewer.id, ...(moved.length ? { serials: moved } : {}) });
+    return { body: await listStock() };
+  }
+
+  // Add serial numbers to units already in stock that don't have one yet (e.g. received from a purchase request).
+  if (action === "add-serials") {
+    const item = check(await supabase.from("stock_items").select("*").eq("id", str(body.id, 40)).maybeSingle());
+    if (!item) return bad("Item not found.", 404);
+    const sn = await takeSerials(body.serials);
+    if (sn.error) return bad(sn.error);
+    if (!sn.list.length) return bad("Type at least one serial number.");
+    const have = (await inStockSerials()).filter(x => x.item_id === item.id).length;
+    if (have + sn.list.length > Number(item.quantity)) return bad(`Only ${Number(item.quantity) - have} of the ${item.quantity} units in stock have no serial number yet.`);
+    check(await supabase.from("stock_serials").insert(sn.list.map(x => ({ item_id: item.id, serial: x, added_by: viewer.id }))));
+    await IT.logActivity(viewer.id, "stock", "edited", item.name, `Added serial numbers to ${item.name}${snTxt(sn.list)}`, `أضاف أرقامًا تسلسلية إلى ${item.name}${snTxt(sn.list)}`);
+    return { body: await listStock() };
+  }
+
+  // Remove a serial number typed by mistake (the unit stays in stock, just without a serial).
+  if (action === "remove-serial") {
+    const x = check(await supabase.from("stock_serials").select("*").eq("id", str(body.serialId, 40)).maybeSingle());
+    if (!x || !x.in_stock) return bad("Serial number not found.", 404);
+    const item = check(await supabase.from("stock_items").select("name").eq("id", x.item_id).maybeSingle()) || {};
+    check(await supabase.from("stock_serials").delete().eq("id", x.id));
+    await IT.logActivity(viewer.id, "stock", "edited", item.name, `Removed serial number ${x.serial} from ${item.name} (correction)`, `أزال الرقم التسلسلي ${x.serial} من ${item.name} (تصحيح)`);
     return { body: await listStock() };
   }
 
