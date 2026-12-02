@@ -282,7 +282,7 @@ const S = {
   adj_need_n:["Enter how many units to add or take out.","أدخل عدد الوحدات المضافة أو المصروفة."],
   adj_need_why:["Please write why (e.g. “Received from supplier” or “Given to Sara”).","يُرجى كتابة السبب (مثل «استلام من المورد» أو «سُلّم إلى سارة»)."],
   pr_order_direct:["🛒 Mark as ordered (no approval needed)","🛒 تم الطلب من المورد (لا يحتاج موافقة)"], pr_save_order:["Save & mark as ordered","حفظ وتسجيله كمطلوب"],
-  watch_only:["This ticket is with {name}. You can follow it and add internal notes for them; you can change, resolve or escalate it only if it's escalated to you.","هذه التذكرة مع {name}. يمكنك متابعتها وإضافة ملاحظات داخلية له؛ ولا يمكنك تعديلها أو حلها أو تصعيدها إلا إذا صُعّدت إليك."],
+  watch_only:["This ticket is with {name}. You can follow it and add internal notes for them; you can change, resolve or escalate it only once it's assigned or escalated to you.","هذه التذكرة مع {name}. يمكنك متابعتها وإضافة ملاحظات داخلية له؛ ولا يمكنك تعديلها أو حلها أو تصعيدها إلا إذا أُسندت أو صُعّدت إليك."],
   manager_short:["Manager","المدير"],
   search_people:["Search name, email or department…","ابحث بالاسم أو البريد أو الإدارة…"], u_signin:["Sign-in","تسجيل الدخول"],
   u_signed_in:["Signed in","سجّل الدخول"], u_never:["Not signed in yet","لم يسجّل الدخول بعد"], u_last:["last {d}","آخر مرة {d}"],
@@ -589,7 +589,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
   const agent=isITRole(role), mine=tk.req===me;
   /* A manager / admin watching a ticket that is with someone else: read + internal notes only,
      until it is escalated (assigned) to them. Unassigned tickets can still be picked up. */
-  const watchOnly=isLeadRole(role)&&!!tk.assignee&&tk.assignee!==me, act=agent&&!watchOnly, noteOnly=watchOnly&&!mine;
+  const watchOnly=agent&&!!tk.assignee&&tk.assignee!==me, act=agent&&!watchOnly, noteOnly=watchOnly&&!mine;
   const [reply,setReply]=useState(""), [internal,setInternal]=useState(false), [busy,setBusy]=useState(false);
   const [resolveOpen,setResolveOpen]=useState(false), [resNote,setResNote]=useState(""), [empEsc,setEmpEsc]=useState(false), [empEscText,setEmpEscText]=useState("");
   const [rej,setRej]=useState(false), [reason,setReason]=useState("");

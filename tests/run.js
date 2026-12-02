@@ -286,7 +286,14 @@ async function tests() {
   ok(esc.some(m => m.to === "omar@dar.test" && /escalated to you/.test(m.subject) && m.text.includes("Needs a purchase approval")), "IT manager is emailed with the reason");
   ok(!esc.some(m => m.to === "sara@dar.test"), "employee is not emailed about the escalation");
   ok(!(await call("sara@dar.test", "list-tickets")).body.find(x => x.id === t5.id).thread.some(m => m.text.includes("purchase approval")), "escalation reason stays internal");
-  ok((await call("karim@dar.test", "escalate", { id: t5.id, reason: "again" })).status === 400, "can't escalate a ticket already with the manager");
+  ok((await call("karim@dar.test", "escalate", { id: t5.id, reason: "again" })).status === 403, "once escalated, the technician can't escalate it again (it's with the manager now)");
+  // Technicians are watch-only on a colleague's ticket too: internal notes and files only.
+  ok((await call("karim@dar.test", "update-ticket", { id: t5.id, priority: "low" })).status === 403, "technician can't change a ticket that's with someone else");
+  ok((await call("karim@dar.test", "resolve", { id: t5.id, note: "x" })).status === 403, "technician can't resolve a colleague's ticket");
+  ok((await call("karim@dar.test", "update-ticket", { id: t5.id, assignee: P["karim@dar.test"].id })).status === 403, "technician can't take a colleague's ticket for themselves");
+  ok((await call("karim@dar.test", "reply", { id: t5.id, text: "Hi Sara" })).status === 403, "technician can't send a public reply on a colleague's ticket");
+  r = await call("karim@dar.test", "reply", { id: t5.id, text: "FYI: same issue last month", internal: true });
+  ok(r.status === 200, "technician can add an internal note on a colleague's ticket");
   r = await call("omar@dar.test", "update-ticket", { id: t5.id, assignee: P["karim@dar.test"].id });
   ok(r.body.ticket.assignee === P["karim@dar.test"].id && mails.some(m => m.to === "karim@dar.test" && m.subject.includes(t5.id) && /assigned/.test(m.subject)), "manager can hand it back; technician is emailed");
   ok((await call("omar@dar.test", "escalate", { id: t5.id, reason: "x" })).status === 403, "once it's back with the technician, the manager can only follow it (no escalating)");
@@ -345,7 +352,7 @@ async function tests() {
   ok(after.length > 0 && !after.some(m => /support@|company\.com/i.test(m.to)), "nothing is sent to any support / company.com address once it's removed");
   process.env.MAIL_FROM_ADDRESS = "it-support@dar.test";
   n0 = mails.length;
-  await call("karim@dar.test", "reply", { id: hwT.id, text: "Checking again" });
+  await call("omar@dar.test", "reply", { id: hwT.id, text: "Checking again" });
   ok(mails.slice(n0).length && mails.slice(n0).every(m => /it-support@dar\.test/.test(m.from)), "optional MAIL_FROM_ADDRESS is used as the sender address");
   delete process.env.MAIL_FROM_ADDRESS;
 
@@ -690,7 +697,7 @@ async function tests() {
   ok(r.status === 200 && r.body.ticket.status === "Pending Approval" && r.body.ticket.assignee === PP["hany@dar.test"].id, "a ticket waiting for approval can be escalated (it stays waiting for approval)");
   await call("omar@dar.test", "resolve", { id: re1, note: "fixed" });
   await call("sara@dar.test", "confirm", { id: re1 });
-  ok((await call("karim@dar.test", "escalate", { id: re1, reason: "x", to: PP["omar@dar.test"].id })).status === 400, "a closed ticket can't be escalated");
+  ok((await call("omar@dar.test", "escalate", { id: re1, reason: "x", to: PP["hany@dar.test"].id })).status === 400, "a closed ticket can't be escalated");
 
   // ── Sign-in status in Users & roles ──────────────────────────
   await call("hany@dar.test", "admin-save-user", { user: { name: "New Starter", email: "new.starter@dar.test", role: "requester", active: true } });

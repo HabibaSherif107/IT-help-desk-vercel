@@ -473,13 +473,13 @@ module.exports = async function handler(req, res) {
       const a = access(viewer, role, t);
       if (!a.see) return fail(res, 403, "You can't open this ticket.");
       const mine = t.requester_id === viewer.id;
-      // A manager / admin can follow a ticket that is with someone else, but only add internal notes
-      // (and decide approvals), until it is escalated / assigned to them. Unassigned tickets can be picked up.
-      if (isLead(role) && t.assignee_id && t.assignee_id !== viewer.id && !mine) {
+      // Any IT member (technician, manager, admin) can follow a ticket that is with someone else, but only add internal notes
+      // (and decide approvals), until it is assigned / escalated to them. Unassigned tickets can be picked up.
+      if (isIT(role) && t.assignee_id && t.assignee_id !== viewer.id && !mine) {
         const noteOnly = action === "reply" ? !!body.internal : action === "upload-attachment" ? true : ["approve", "reject", "attachment-url"].includes(action);
         if (!noteOnly) {
           const who = (check(await supabase.from("users").select("name").eq("id", t.assignee_id).maybeSingle()) || {}).name || "another technician";
-          return fail(res, 403, `This ticket is with ${who}. You can add internal notes; you can change, resolve or escalate it only once it's escalated to you.`);
+          return fail(res, 403, `This ticket is with ${who}. You can add internal notes; you can change, resolve or escalate it only once it's assigned or escalated to you.`);
         }
       }
 
