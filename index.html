@@ -279,6 +279,10 @@ const S = {
   sn_out_lbl:["Which units are leaving?","أي الوحدات ستُصرف؟"], sn_out_hint:["Tick the serial numbers of the units you're taking out.","ضع علامة على الأرقام التسلسلية للوحدات المصروفة."],
   sn_new_lbl:["Serial numbers (optional, one per unit)","الأرقام التسلسلية (اختياري، رقم لكل وحدة)"], sn_new_hint:["One per line. Leave empty if this item has no serial numbers.","رقم في كل سطر. اتركه فارغًا إن لم يكن للصنف أرقام تسلسلية."],
   sn_in_window:["Managed in the item's window (add, take out, correct).","تُدار من نافذة الصنف (إضافة، صرف، تصحيح)."],
+  adj_need_n:["Enter how many units to add or take out.","أدخل عدد الوحدات المضافة أو المصروفة."],
+  adj_need_why:["Please write why (e.g. “Received from supplier” or “Given to Sara”).","يُرجى كتابة السبب (مثل «استلام من المورد» أو «سُلّم إلى سارة»)."],
+  pr_order_direct:["🛒 Mark as ordered (no approval needed)","🛒 تم الطلب من المورد (لا يحتاج موافقة)"], pr_save_order:["Save & mark as ordered","حفظ وتسجيله كمطلوب"],
+  watch_only:["This ticket is with {name}. You can follow it and add internal notes for them; you can change, resolve or escalate it only if it's escalated to you.","هذه التذكرة مع {name}. يمكنك متابعتها وإضافة ملاحظات داخلية له؛ ولا يمكنك تعديلها أو حلها أو تصعيدها إلا إذا صُعّدت إليك."],
   manager_short:["Manager","المدير"],
   search_people:["Search name, email or department…","ابحث بالاسم أو البريد أو الإدارة…"], u_signin:["Sign-in","تسجيل الدخول"],
   u_signed_in:["Signed in","سجّل الدخول"], u_never:["Not signed in yet","لم يسجّل الدخول بعد"], u_last:["last {d}","آخر مرة {d}"],
@@ -294,7 +298,7 @@ const S = {
   s_name:["Item name","اسم الصنف"], s_model:["Brand / Model","الماركة / الطراز"], s_qty:["Quantity in stock","الكمية في المخزون"], s_min:["Minimum level","الحد الأدنى"],
   s_min_hint:["Shows “Low Stock” when the quantity reaches this number. Leave empty for no warning.","تظهر «مخزون منخفض» عند الوصول لهذا الرقم. اتركه فارغًا لعدم التنبيه."],
   qty_edit_note:["To change the quantity use “Adjust quantity”, so every change is logged.","لتغيير الكمية استخدم «تعديل الكمية» حتى يُسجَّل كل تغيير."],
-  adjust:["Adjust quantity","تعديل الكمية"], adj_add:["➕ Add","➕ إضافة"], adj_remove:["➖ Take out","➖ صرف"], adj_count:["How many","العدد"], adj_reason:["Why","السبب"],
+  adjust:["Adjust quantity","تعديل الكمية"], adj_add:["➕ Add","➕ إضافة"], adj_remove:["➖ Take out","➖ صرف"], adj_count:["How many","العدد"], adj_reason:["Why *","السبب *"],
   adj_reason_ph:["e.g. Given to Sara (Finance) / Received from supplier","مثال: سُلّم إلى سارة (المالية) / استلام من المورد"], adj_btn:["Save change","حفظ التغيير"],
   movements:["Quantity history","سجل الكميات"], no_movements:["No changes yet.","لا توجد تغييرات بعد."], request_more:["🧾 Request more","🧾 طلب شراء المزيد"],
   toast_item_saved:["Item saved","تم حفظ الصنف"], toast_adjusted:["Quantity updated","تم تحديث الكمية"], toast_item_deleted:["Item deleted","تم حذف الصنف"],
@@ -304,8 +308,8 @@ const S = {
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
   l_unit:["Unit Price (EGP)","سعر الوحدة (جنيه)"], l_total:["Total Price (EGP)","السعر الإجمالي (جنيه)"], grand_total:["Grand Total (EGP)","الإجمالي الكلي (جنيه)"],
   l_stock:["Adds to stock item","يُضاف إلى صنف المخزون"], l_stock_none:["— New item (or same name) —","— صنف جديد (أو بنفس الاسم) —"], add_line:["+ Add line","+ إضافة سطر"], remove_line:["Remove line","حذف السطر"],
-  pr_notes:["Notes / reason for the purchase","ملاحظات / سبب الشراء"], submitted_by:["Submitted by","مقدم الطلب"], approved_by:["Approved by","اعتمده"], rejected_by:["Rejected by","رفضه"],
-  received_by:["Received by","استلمه"], ordered_on:["Ordered on","تاريخ الطلب من المورد"], not_yet:["—","—"], open_link:["Open ↗","فتح ↗"],
+  pr_notes:["Notes / reason for the purchase","ملاحظات / سبب الشراء"], submitted_by:["Submitted by","مقدم الطلب"], pr_approved_by:["Approved by","اعتمده"], pr_rejected_by:["Rejected by","رفضه"],
+  received_by:["Received by","استلمه"], ordered_on:["Ordered on","تاريخ الطلب من المورد"], not_yet:["—","—"], pr_open_link:["Open ↗","فتح ↗"],
   pr_save_draft:["Save draft","حفظ كمسودة"], pr_save_submit:["Save & submit for approval","حفظ وإرسال للموافقة"], pr_submit:["Submit for approval","إرسال للموافقة"],
   pr_approve:["✓ Approve","✓ موافقة"], pr_reject:["✕ Reject","✕ رفض"], pr_reject_reason:["Reason for rejecting (sent to the requester)","سبب الرفض (يُرسل لمقدم الطلب)"],
   pr_ordered:["Mark as ordered","تم الطلب من المورد"], pr_receive:["📦 Mark as received","📦 تم الاستلام"], pr_receive_hint:["When received, every item is added to stock as listed: a linked line adds to that stock item; any other line adds to the stock item with the same name, or becomes a new stock item.","عند الاستلام يُضاف كل صنف للمخزون كما هو: السطر المرتبط يُضاف لصنفه، وأي سطر آخر يُضاف للصنف الذي يحمل نفس الاسم أو يُنشأ كصنف جديد."],
@@ -583,6 +587,9 @@ function openAttachment(ticketId, f, toast){
 
 function Drawer({tk,me,role,onClose,onChanged,toast}){
   const agent=isITRole(role), mine=tk.req===me;
+  /* A manager / admin watching a ticket that is with someone else: read + internal notes only,
+     until it is escalated (assigned) to them. Unassigned tickets can still be picked up. */
+  const watchOnly=isLeadRole(role)&&!!tk.assignee&&tk.assignee!==me, act=agent&&!watchOnly, noteOnly=watchOnly&&!mine;
   const [reply,setReply]=useState(""), [internal,setInternal]=useState(false), [busy,setBusy]=useState(false);
   const [resolveOpen,setResolveOpen]=useState(false), [resNote,setResNote]=useState(""), [empEsc,setEmpEsc]=useState(false), [empEscText,setEmpEscText]=useState("");
   const [rej,setRej]=useState(false), [reason,setReason]=useState("");
@@ -593,7 +600,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
   const lastWin=()=>{ try{ return localStorage.getItem("ithd_drawer")==="max"?"max":"normal"; }catch(_){ return "normal"; } };
   const [winMode,setWinMode]=useState(lastWin);
   const saveWin=m=>{ setWinMode(m); try{ localStorage.setItem("ithd_drawer",m); }catch(_){} };
-  const escTo=CFG.escalateTarget, leadsToEscalate=CFG.people.filter(p=>p.active!==false&&isLeadRole(p.role)&&p.id!==me&&p.id!==tk.assignee), canEscalate=agent&&(isOpen(tk)||tk.status==="Resolved");
+  const escTo=CFG.escalateTarget, leadsToEscalate=CFG.people.filter(p=>p.active!==false&&isLeadRole(p.role)&&p.id!==me&&p.id!==tk.assignee), canEscalate=act&&(isOpen(tk)||tk.status==="Resolved");
   useEffect(()=>{setReply("");setInternal(false);setEmpEsc(false);setEmpEscText("");setEscPick("");setBackOpen(false);setWinMode(lastWin());setAtt([]);},[tk.id]);
   const c=cat(tk.cat), rq=person(tk.req)||{name:"—",dept:tk.dept};
   const run=async(action,data,okMsg)=>{ setBusy(true); try{ const r=await api(action,{id:tk.id,...data}); onChanged(r.ticket); if(okMsg) toast(okMsg); return true; }catch(x){ toast(x.message,"error"); return false; } finally{ setBusy(false); } };
@@ -602,7 +609,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
   const send=async()=>{ if(!reply.trim()&&!att.length) return; setUploading(true);
     try{ const files=[]; for(const a of att){ const f=await shrinkImage(a.file); if(f.size>MAX_ATT) throw new Error(t("att_too_big",{n:a.name}));
         files.push(await api("upload-attachment",{id:tk.id,name:f.name,type:f.type||"application/octet-stream",data:await toB64(f)})); }
-      if(await run("reply",{text:reply.trim(),internal:agent&&internal,attachments:files},internal?t("toast_note"):t("toast_reply"))){ setReply(""); setAtt([]); } }
+      if(await run("reply",{text:reply.trim(),internal:agent&&(internal||(watchOnly&&!mine)),attachments:files},internal?t("toast_note"):t("toast_reply"))){ setReply(""); setAtt([]); } }
     catch(x){ toast(x.message,"error"); } finally{ setUploading(false); } };
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.84rem"}},e("span",{style:{color:"#8A8583"}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
   const ap=tk.approval, canDecide=ap&&ap.state==="pending"&&(ap.by===me||isLeadRole(role))&&!(mine&&!isLeadRole(role));
@@ -632,24 +639,25 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
           canDecide&&e("div",{style:{display:"flex",gap:8,marginTop:10}},e("button",{disabled:busy,onClick:()=>run("approve",{},t("toast_approved")),style:{...BP,background:"#059669",padding:"7px 14px"}},t("approve")),e("button",{disabled:busy,onClick:()=>setRej(true),style:{...BS,padding:"7px 14px"}},t("reject")))),
         mine&&tk.status==="Resolved"&&e("div",{style:{background:"#064E3B44",border:"1px solid #34D39966",borderRadius:10,padding:14,marginBottom:14}},e("div",{style:{fontWeight:700,marginBottom:8}},t("resolved_q")),
           e("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},e("button",{id:"close-ticket",disabled:busy,onClick:()=>run("confirm",{},t("toast_closed")),style:{...BP,background:"#059669"}},t("yes_close")),e("button",{id:"emp-escalate",disabled:busy,onClick:()=>setEmpEsc(true),style:{...BS,color:"#FCD34D",borderColor:"#A16207"}},t("still_broken")))),
-        agent&&isOpen(tk)&&e("div",{className:"g3",style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:14}},
+        watchOnly&&e("div",{id:"watch-only",style:{background:"#1E293B66",border:"1px solid #64748B66",borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:"0.85rem",color:"#CBD5E1"}},"👁 "+t("watch_only",{name:pname(tk.assignee)})),
+        act&&isOpen(tk)&&e("div",{className:"g3",style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:14}},
           e("div",null,e("label",{style:LS,htmlFor:"d-asg"},t("assignee")),e("select",{id:"d-asg",disabled:busy,value:tk.assignee||"",onChange:ev=>run("update-ticket",{assignee:ev.target.value||null},t("toast_saved_t")),style:IS},e("option",{value:""},t("unassigned")),CFG.people.filter(p=>isITRole(p.role)&&(p.active!==false||p.id===tk.assignee)).map(a=>e("option",{key:a.id,value:a.id},a.name)))),
           e("div",null,e("label",{style:LS,htmlFor:"d-st"},t("status")),e("select",{id:"d-st",disabled:busy||tk.status==="Pending Approval",value:tk.status,onChange:ev=>run("update-ticket",{status:ev.target.value},t("toast_saved_t")),style:IS},["New","Assigned","In Progress","Waiting on User"].concat(customSts()).concat(tk.status==="Pending Approval"?["Pending Approval"]:[]).map(x=>e("option",{key:x,value:x},stLabel(x))))),
           e("div",null,e("label",{style:LS,htmlFor:"d-pr"},t("h_prio")),e("select",{id:"d-pr",disabled:busy,value:tk.priority,onChange:ev=>run("update-ticket",{priority:ev.target.value},t("toast_saved_t")),style:IS},Object.keys(CFG.prio).map(p=>e("option",{key:p,value:p},prioLabel(p)))))),
-        agent&&(isOpen(tk)||tk.status==="Resolved")&&e("div",{style:{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}},
+        act&&(isOpen(tk)||tk.status==="Resolved")&&e("div",{style:{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}},
           isOpen(tk)&&!tk.assignee&&e("button",{disabled:busy,onClick:()=>run("update-ticket",{assignee:me},t("toast_took")),style:{...BP,padding:"8px 14px"}},t("take_it")),
           isOpen(tk)&&tk.status!=="Pending Approval"&&e("button",{disabled:busy,onClick:()=>setResolveOpen(true),style:{...BP,background:"#059669",padding:"8px 14px"}},t("resolve")),
           canEscalate&&e("button",{id:"escalate-btn",disabled:busy,onClick:()=>setEscOpen(true),style:{...BS,padding:"8px 14px",color:"#FCD34D",borderColor:"#A16207"}},t("escalate")),
           null),
         agent&&tk.escalated&&e("div",{style:{background:"#42200633",border:"1px solid #A1620766",borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:"0.85rem",color:"#FCD34D",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}},
           e("span",{style:{flex:"1 1 240px",minWidth:0}},"⬆ "+t("escalated_by",{by:pname(tk.escalated.by),x:ago(tk.escalated.at),reason:tk.escalated.reason||""})),
-          (tk.assignee===me||isLeadRole(role))&&(isOpen(tk)||tk.status==="Resolved")&&e("button",{id:"assign-back",disabled:busy,onClick:()=>{setBackTo("");setBackNote("");setBackOpen(true);},style:{...BSm,color:"#FDE68A",borderColor:"#A16207"}},t("assign_back"))),
+          tk.assignee===me&&(isOpen(tk)||tk.status==="Resolved")&&e("button",{id:"assign-back",disabled:busy,onClick:()=>{setBackTo("");setBackNote("");setBackOpen(true);},style:{...BSm,color:"#FDE68A",borderColor:"#A16207"}},t("assign_back"))),
         e(Section,{title:t("details"),style:{marginBottom:14,padding:14}},
           e("div",{style:{fontSize:"0.88rem",lineHeight:1.6,color:"#D6D3D1",marginBottom:10,whiteSpace:"pre-wrap",overflowWrap:"anywhere",unicodeBidi:"plaintext"},dir:"auto"},tk.desc),
           row(t("requester"),e("span",{style:{display:"inline-flex",gap:6,alignItems:"center"}},e(Av,{id:tk.req,size:20}),rq.name+" · "+deptName(tk.dept))),
           c.fields.map(fd=>{const v=fieldVal(fd,(tk.fields||{})[fd.k]);return v?e("div",{key:fd.k},row(L(fd.label),v)):null;}),
           (agent||tk.asset)&&row(t("device"),(()=>{ const a=assetOf(tk.asset); const warn=a&&a.hasWarranty&&a.warranty&&a.warranty<todayStr()?" ⚠ "+t("out_warranty"):"";
-            if(!agent) return assetLabel(a)+warn;
+            if(!act) return assetLabel(a)+warn;
             return e("span",{style:{display:"inline-flex",gap:6,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end"}},
               e("select",{id:"d-asset","aria-label":t("device"),disabled:busy,value:tk.asset||"",onChange:ev=>run("update-ticket",{asset:ev.target.value||null},t("toast_saved_t")),style:{...IS,width:"auto",maxWidth:300,padding:"5px 8px",fontSize:"0.8rem"}},
                 e("option",{value:""},t("none_dash")),ASSETS.filter(x=>x.status!=="retired"||x.id===tk.asset).sort((x,y)=>(y.owner===tk.req)-(x.owner===tk.req)).map(x=>e("option",{key:x.id,value:x.id},(x.owner===tk.req?"★ ":"")+assetLabel(x)))),
@@ -670,14 +678,14 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
             e("span",null,fileIcon(f.type)),e("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:220}},U(f.name)),e("span",{style:{color:"#8A8583",fontSize:"0.72rem"}},fmtSize(f.size||0))))))))),
       canReply&&e("div",{style:{borderTop:"1px solid #332C2B",padding:"12px 22px",background:"#151211"}},
         agent&&e("div",{style:{display:"flex",gap:8,marginBottom:8,alignItems:"center",flexWrap:"wrap"}},
-          e("div",{style:{display:"flex",background:"#1A1717",borderRadius:8,border:"1px solid #332C2B",overflow:"hidden"}},[[t("reply_user"),false],[t("internal_note_lbl"),true]].map(([l,v])=>e("button",{key:String(v),"aria-pressed":internal===v,onClick:()=>setInternal(v),style:{border:"none",padding:"6px 12px",fontSize:"0.78rem",fontWeight:600,background:internal===v?(v?"#A16207":"#E11A22"):"transparent",color:internal===v?"#fff":"#8A8583"}},l))),
+          e("div",{style:{display:"flex",background:"#1A1717",borderRadius:8,border:"1px solid #332C2B",overflow:"hidden"}},(watchOnly&&!mine?[[t("internal_note_lbl"),true]]:[[t("reply_user"),false],[t("internal_note_lbl"),true]]).map(([l,v])=>e("button",{key:String(v),"aria-pressed":(internal||noteOnly)===v,onClick:()=>setInternal(v),style:{border:"none",padding:"6px 12px",fontSize:"0.78rem",fontWeight:600,background:(internal||noteOnly)===v?(v?"#A16207":"#E11A22"):"transparent",color:(internal||noteOnly)===v?"#fff":"#8A8583"}},l))),
           CFG.canned.length>0&&e("select",{"aria-label":t("canned"),value:"",onChange:ev=>{if(ev.target.value!=="")setReply(L(CFG.canned[+ev.target.value].t));},style:{...IS,width:"auto",padding:"6px 10px",fontSize:"0.78rem"}},e("option",{value:""},t("canned")),CFG.canned.map((x,i)=>e("option",{key:x.id||i,value:i},L(x.l)))),
           CFG.kb.length>0&&e("select",{"aria-label":t("insert_article"),value:"",onChange:ev=>{const a=CFG.kb.find(k=>k.id===ev.target.value);if(a)setReply(r=>(r?r+"\n\n":"")+t("article_ref",{t:L(a.t),id:a.id}));},style:{...IS,width:"auto",padding:"6px 10px",fontSize:"0.78rem"}},e("option",{value:""},t("insert_article")),CFG.kb.map(a=>e("option",{key:a.id,value:a.id},L(a.t))))),
         att.length>0&&e("div",{className:"att-chips",style:{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}},att.map(a=>e("span",{key:a.k,style:{display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"4px 6px 4px 10px",fontSize:"0.78rem"}},
           e("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:200}},U(a.name)),e("span",{style:{color:"#8A8583"}},fmtSize(a.size)),
           e("button",{"aria-label":t("remove")+" "+a.name,disabled:uploading,onClick:()=>setAtt(x=>x.filter(y=>y.k!==a.k)),style:{background:"none",border:"none",color:"#FCA5A5",padding:"0 4px"}},"✕")))),
         e("input",{ref:fileRef,id:"att-input",type:"file",multiple:true,style:{display:"none"},accept:"image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.log,.zip,.rar,.7z,.eml,.msg",onChange:ev=>{ addFiles(ev.target.files); ev.target.value=""; }}),
-        e("div",{style:{display:"flex",gap:8}},e("button",{id:"att-btn",type:"button",disabled:busy||uploading||att.length>=5,onClick:()=>fileRef.current&&fileRef.current.click(),title:t("att_add"),"aria-label":t("att_add"),style:{...BS,padding:"0 12px",fontSize:"1.1rem",alignSelf:"stretch"}},"📎"),e("textarea",{id:"composer","aria-label":t("send"),rows:2,maxLength:5000,value:reply,onChange:ev=>setReply(ev.target.value),placeholder:agent?(internal?t("ph_internal"):t("ph_reply",{name:rq.name.split(" ")[0]})):t("ph_req"),style:{...IS,resize:"none",flex:1,borderColor:internal?"#A16207":"#332C2B"}}),e("button",{id:"send-btn",disabled:busy||uploading||(!reply.trim()&&!att.length),onClick:send,style:{...BP,alignSelf:"stretch",background:internal?"#A16207":"#E11A22"}},t("send"))))),
+        e("div",{style:{display:"flex",gap:8}},e("button",{id:"att-btn",type:"button",disabled:busy||uploading||att.length>=5,onClick:()=>fileRef.current&&fileRef.current.click(),title:t("att_add"),"aria-label":t("att_add"),style:{...BS,padding:"0 12px",fontSize:"1.1rem",alignSelf:"stretch"}},"📎"),e("textarea",{id:"composer","aria-label":t("send"),rows:2,maxLength:5000,value:reply,onChange:ev=>setReply(ev.target.value),placeholder:agent?(internal||(watchOnly&&!mine)?t("ph_internal"):t("ph_reply",{name:rq.name.split(" ")[0]})):t("ph_req"),style:{...IS,resize:"none",flex:1,borderColor:(internal||noteOnly)?"#A16207":"#332C2B"}}),e("button",{id:"send-btn",disabled:busy||uploading||(!reply.trim()&&!att.length),onClick:send,style:{...BP,alignSelf:"stretch",background:(internal||noteOnly)?"#A16207":"#E11A22"}},t("send"))))),
     resolveOpen&&e(Modal,{title:t("resolve_title",{id:tk.id}),onClose:()=>setResolveOpen(false),w:480},e("label",{style:LS,htmlFor:"fix-note"},t("fix_q")+" *"),e("textarea",{id:"fix-note",rows:4,value:resNote,onChange:ev=>setResNote(ev.target.value),placeholder:t("fix_ph"),style:{...IS,marginBottom:12}}),e("div",{style:{fontSize:"0.78rem",color:"#8A8583",marginBottom:16}},t("fix_hint")),
       e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:()=>setResolveOpen(false),style:BS},t("cancel")),e("button",{disabled:busy||!resNote.trim(),onClick:async()=>{ if(await run("resolve",{note:resNote.trim()},t("toast_resolved"))){setResolveOpen(false);setResNote("");} },style:{...BP,background:"#059669"}},t("mark_resolved")))),
     backOpen&&(()=>{ const cands=CFG.people.filter(p=>p.active!==false&&isITRole(p.role)&&p.id!==tk.assignee).sort((a,b)=>(a.role==="agent"?0:1)-(b.role==="agent"?0:1)||a.name.localeCompare(b.name));
@@ -1230,7 +1238,11 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
   const snList=txt=>txt.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
   const toggleOut=id=>setOutIds(x=>{ const next=x.includes(id)?x.filter(y=>y!==id):[...x,id]; if((parseInt(n,10)||0)<next.length) setN(String(next.length)); return next; });
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
-  const save=async()=>{ setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why,dir>0?{serials:snList(inSn)}:{serialIds:outIds}); setN(""); setWhy(""); setInSn(""); setOutIds([]); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const save=async()=>{
+    /* Say what's missing instead of a greyed-out button */
+    if(!(parseInt(n,10)>0)){ setErr(t("adj_need_n")); const el=document.getElementById("adj-n"); if(el) el.focus(); return; }
+    if(!why.trim()){ setErr(t("adj_need_why")); const el=document.getElementById("adj-why"); if(el) el.focus(); return; }
+    setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why,dir>0?{serials:snList(inSn)}:{serialIds:outIds}); setN(""); setWhy(""); setInSn(""); setOutIds([]); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const addSn=async()=>{ setBusy(true); setSnErr(""); try{ await onAddSerials(snList(newSn)); setNewSn(""); }catch(x){ setSnErr(x.message); } finally{ setBusy(false); } };
   const chip={display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"4px 6px 4px 10px",fontSize:"0.8rem",fontFamily:"monospace"};
   return e(Modal,{title:e("span",null,"📦 ",U(it.name)),onClose,w:620},
@@ -1260,7 +1272,7 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
           e("input",{type:"checkbox",checked:outIds.includes(x.id),onChange:()=>toggleOut(x.id),style:{width:16,height:16,accentColor:"#E11A22"}}),x.serial))),
         e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:6}},t("sn_out_hint"))),
       e("div",{style:{marginTop:10}},e(ErrBox,{text:err})),
-      e("div",{style:{display:"flex",justifyContent:"flex-end"}},e("button",{id:"adj-save",disabled:busy||!n||!why.trim(),onClick:save,style:BP},busy?t("saving"):t("adj_btn")))),
+      e("div",{style:{display:"flex",justifyContent:"flex-end"}},e("button",{id:"adj-save",disabled:busy,onClick:save,style:BP},busy?t("saving"):t("adj_btn")))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"6px 0 8px"}},t("movements")),
     hist==null?e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…"):!hist.length?e(Empty,{text:t("no_movements")}):
       e("div",{style:{maxHeight:220,overflowY:"auto"}},hist.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,alignItems:"baseline",padding:"7px 4px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem",flexWrap:"wrap"}},
@@ -1345,7 +1357,7 @@ function printPR(p){
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
     ${p.notes?`<div class="note"><b>${htmlEsc(t("pr_notes"))}:</b> ${htmlEsc(p.notes)}</div>`:""}
-    <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
+    <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("pr_approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
     <script>window.onload=function(){window.print();}<\/script></body></html>`);
   w.document.close();
 }
@@ -1366,14 +1378,14 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
       p.lines.map((l,i)=>e("div",{key:i,style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"9px 12px",borderTop:"1px solid #231F1E",fontSize:"0.85rem",alignItems:"center"}},
         e("span",{style:{color:"#8A8583"}},i+1),
         e("div",{style:cell},U(l.name),l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||""))),
-        e("span",{style:cell},l.link?e("a",{href:l.link,target:"_blank",rel:"noopener noreferrer",style:{color:"#F16A6F"}},t("open_link")):"—"),
+        e("span",{style:cell},l.link?e("a",{href:l.link,target:"_blank",rel:"noopener noreferrer",style:{color:"#F16A6F"}},t("pr_open_link")):"—"),
         e("span",{style:num},l.qty),e("span",{style:num},money(l.price)),e("span",{style:{...num,fontWeight:600}},money(l.total)))),
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"11px 12px",borderTop:"1px solid #332C2B",background:"#1A1717",fontWeight:800}},
         e("span",{style:{gridColumn:"1 / span 5"}},t("grand_total")),e("span",{id:"pr-grand",style:num},money(p.total))))),
     p.notes&&e("div",{style:{marginTop:12,fontSize:"0.86rem",lineHeight:1.5}},e("span",{style:{color:"#8A8583"}},t("pr_notes")+": "),U(p.notes)),
     e("div",{style:{display:"flex",gap:12,marginTop:16,flexWrap:"wrap"}},
       box(t("submitted_by"),p.submittedBy,p.submitted),
-      p.status==="rejected"?box(t("rejected_by"),p.decidedBy,p.decided,"#FCA5A5"):box(t("approved_by"),p.decidedBy,p.decided),
+      p.status==="rejected"?box(t("pr_rejected_by"),p.decidedBy,p.decided,"#FCA5A5"):box(t("pr_approved_by"),p.decidedBy,p.decided),
       p.received?box(t("received_by"),p.receivedBy,p.received):p.ordered?box(t("ordered_on"),null,p.ordered):null),
     p.decisionNote&&e("div",{style:{marginTop:10,fontSize:"0.85rem",color:p.status==="rejected"?"#FCA5A5":"#C9C6C4"}},t("decision_note")+": "+p.decisionNote),
     p.status==="submitted"&&!lead&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#A78BFA"}},t("pr_wait_note")),
@@ -1385,7 +1397,10 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
       e("button",{onClick:()=>printPR(p),style:BS},t("print")),
       prCanEdit(p,me,role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
       prCanEdit(p,me,role)&&e("button",{onClick:onEdit,style:BS},t("edit")),
-      prCanEdit(p,me,role)&&e("button",{id:"pr-submit",disabled:busy,onClick:()=>act("submit-pr",null,"toast_pr_submitted"),style:BP},t("pr_submit")),
+      /* IT managers / admins skip approval: Draft → Ordered → Received */
+      prCanEdit(p,me,role)&&(isLeadRole(role)
+        ? e("button",{id:"pr-order-direct",disabled:busy,onClick:()=>act("order-pr",null,"toast_pr_ordered"),style:BP},t("pr_order_direct"))
+        : e("button",{id:"pr-submit",disabled:busy,onClick:()=>act("submit-pr",null,"toast_pr_submitted"),style:BP},t("pr_submit"))),
       p.status==="submitted"&&lead&&!selfSubmitted&&(rej
         ? e("button",{id:"pr-reject-go",disabled:busy||!note.trim(),onClick:()=>act("decide-pr",{approve:false,note},"toast_pr_rejected"),style:{...BP,background:"#7F1D1D"}},t("pr_reject"))
         : e("button",{id:"pr-reject",onClick:()=>setRej(true),style:{...BS,color:"#FCA5A5"}},t("pr_reject"))),
@@ -1426,7 +1441,7 @@ function PREditor({p0,stock,onSave,onClose,busy,err}){
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
       e("button",{onClick:onClose,style:BS},t("cancel")),
       e("button",{id:"pe-save",disabled:busy,onClick:()=>onSave(out(),false),style:BS},busy?t("saving"):t("pr_save_draft")),
-      e("button",{id:"pe-submit",disabled:busy,onClick:()=>onSave(out(),true),style:BP},t("pr_save_submit"))));
+      e("button",{id:"pe-submit",disabled:busy,onClick:()=>onSave(out(),true),style:BP},isLeadRole(CFG.me.role)?t("pr_save_order"):t("pr_save_submit"))));
 }
 
 /* ═════════ Weekly report: everything that changed, in one list ═════════ */
@@ -1577,7 +1592,7 @@ function App(){
   const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(msg)); return r; };
   const savePR=async(p,submit)=>{ setABusy(true); setAErr("");
     try{ const r=await api("save-pr",{pr:p}); setPrs(r.prs); setPrEd(null); setPrSel(r.id);
-      if(submit){ try{ setPrs(await api("submit-pr",{id:r.id})); toast(t("toast_pr_submitted")); }catch(x){ toast(x.message,"error"); } } else toast(t("toast_pr_saved")); }
+      if(submit){ const lead=isLeadRole(role); try{ setPrs(await api(lead?"order-pr":"submit-pr",{id:r.id})); toast(t(lead?"toast_pr_ordered":"toast_pr_submitted")); }catch(x){ toast(x.message,"error"); } } else toast(t("toast_pr_saved")); }
     catch(x){ setAErr(x.message); } finally{ setABusy(false); } };
 
   const sidebar=e("nav",{className:"sidebar"+(nav?" open":""),style:{width:256,background:"#1A1717",borderInlineEnd:"1px solid #332C2B",display:"flex",flexDirection:"column",flexShrink:0,height:"100vh",position:"sticky",top:0}},

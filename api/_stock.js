@@ -278,7 +278,18 @@ async function handle(action, { body, viewer, role, me }) {
   }
 
   if (action === "order-pr") {
-    if (pr.status !== "approved") return bad("Only approved requests can be marked as ordered.");
+    // An IT manager / admin doesn't need approval: their draft goes straight to "ordered" (Draft → Ordered → Received).
+    const direct = isLead(role) && ["draft", "rejected"].includes(pr.status);
+    if (!direct && pr.status !== "approved") return bad("Only approved requests can be marked as ordered.");
+    if (direct) {
+      if (pr.created_by !== viewer.id && !isLead(role)) return bad("Only the person who created it or the IT manager can order it.", 403);
+      const n = (check(await supabase.from("purchase_request_lines").select("id").eq("pr_id", pr.id)) || []).length;
+      if (!n) return bad("Add at least one item.");
+      check(await supabase.from("purchase_requests").update({ status: "ordered", ordered_at: nowIso(), submitted_by: viewer.id, submitted_at: nowIso(),
+        decided_by: viewer.id, decided_at: nowIso(), decision_note: "No approval needed (IT manager / admin)", updated_at: nowIso() }).eq("id", pr.id));
+      await prLog(viewer, "ordered", pr.id, "ordered from the supplier (no approval needed)", "طُلب من المورد (لا يحتاج موافقة)");
+      return { body: await listPRs() };
+    }
     check(await supabase.from("purchase_requests").update({ status: "ordered", ordered_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
     await prLog(viewer, "ordered", pr.id, "ordered from the supplier", "طُلب من المورد");
     return { body: await listPRs() };

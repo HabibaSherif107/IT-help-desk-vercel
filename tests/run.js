@@ -289,7 +289,7 @@ async function tests() {
   ok((await call("karim@dar.test", "escalate", { id: t5.id, reason: "again" })).status === 400, "can't escalate a ticket already with the manager");
   r = await call("omar@dar.test", "update-ticket", { id: t5.id, assignee: P["karim@dar.test"].id });
   ok(r.body.ticket.assignee === P["karim@dar.test"].id && mails.some(m => m.to === "karim@dar.test" && m.subject.includes(t5.id) && /assigned/.test(m.subject)), "manager can hand it back; technician is emailed");
-  ok((await call("omar@dar.test", "escalate", { id: t5.id, reason: "x" })).status === 400, "the escalation contact can't escalate to themselves");
+  ok((await call("omar@dar.test", "escalate", { id: t5.id, reason: "x" })).status === 403, "once it's back with the technician, the manager can only follow it (no escalating)");
 
   console.log("Every assignment is emailed and recorded");
   const karimMails = id => mails.filter(m => m.to === "karim@dar.test" && m.subject.includes(id) && /assigned to you/.test(m.subject));
@@ -810,7 +810,7 @@ async function tests() {
   ok(r.status === 200 && r.body.ticket.assignee === PP["karim@dar.test"].id && !r.body.ticket.escalated, "the manager it was escalated to assigns it back to the technician; no longer escalated");
   ok(mails.slice(n0).some(m => m.to === "karim@dar.test" && m.text.includes("assigned this escalated ticket back to you") && m.text.includes("Approved, replace the cable")) && !mails.slice(n0).some(m => m.to === "sara@dar.test"), "the technician is emailed with the note; the employee isn't");
   ok(r.body.ticket.history.some(h => h.d.en === "Assigned back to karim by omar: Approved, replace the cable") && r.body.ticket.thread.some(m => m.internal && m.text.includes("Approved")), "History records it and the note is kept as an internal note");
-  ok((await call("omar@dar.test", "assign-back", { id: bk, to: PP["karim@dar.test"].id })).status === 400, "a ticket that isn't escalated can't be assigned back");
+  ok((await call("omar@dar.test", "assign-back", { id: bk, to: PP["karim@dar.test"].id })).status === 403, "once it's with the technician, the manager can't reassign it");
   await call("karim@dar.test", "escalate", { id: bk, reason: "Again", to: PP["omar@dar.test"].id });
   r = await call("omar@dar.test", "update-ticket", { id: bk, assignee: PP["karim@dar.test"].id });
   ok(r.status === 200 && !r.body.ticket.escalated, "handing an escalated ticket to a technician with the normal Assignee dropdown also clears the escalation");
@@ -871,6 +871,46 @@ async function tests() {
   ok(rep.entries.every((x, i, a) => i === 0 || a[i - 1].ts >= x.ts), "newest change first");
   const old = (await call("omar@dar.test", "weekly-report", { from: "2020-01-01T00:00:00Z", to: "2020-01-08T00:00:00Z" })).body;
   ok(old.entries.length === 0 && old.summary.ticketsOpened === 0, "a week with no activity is empty");
+
+  // ── Managers / admins only follow tickets that are with someone else ──
+  r = await call("sara@dar.test", "create-ticket", { ticket: { category_id: "network", title: "Watch test", description: "x", fields: { where: 0 } } });
+  const wt = r.body.ticket.id;
+  ok((await call("omar@dar.test", "update-ticket", { id: wt, assignee: PP["omar@dar.test"].id })).status === 200, "an unassigned ticket can still be picked up by the manager");
+  await call("omar@dar.test", "update-ticket", { id: wt, assignee: PP["karim@dar.test"].id });
+  ok((await call("omar@dar.test", "update-ticket", { id: wt, status: "In Progress" })).status === 403, "with the technician: the manager can't change it…");
+  ok((await call("omar@dar.test", "resolve", { id: wt, note: "x" })).status === 403, "…can't resolve it…");
+  ok((await call("hany@dar.test", "escalate", { id: wt, reason: "x", to: PP["omar@dar.test"].id })).status === 403, "…the admin can't escalate it…");
+  ok((await call("omar@dar.test", "reply", { id: wt, text: "Hello Sara" })).status === 403, "…and can't reply to the employee");
+  r = await call("omar@dar.test", "reply", { id: wt, text: "Karim, check the switch on floor 2", internal: true });
+  ok(r.status === 200 && (await call("karim@dar.test", "list-tickets")).body.find(x => x.id === wt).thread.some(m => m.internal && m.text.includes("check the switch")), "the manager can add an internal note for the technician");
+  ok(!(await call("sara@dar.test", "list-tickets")).body.find(x => x.id === wt).thread.some(m => m.text.includes("check the switch")), "…which the employee doesn't see");
+  ok((await call("omar@dar.test", "upload-attachment", { id: wt, name: "diagram.png", type: "image/png", data: png })).status === 200, "…and attach a file to the note");
+  await call("karim@dar.test", "escalate", { id: wt, reason: "Needs the manager", to: PP["omar@dar.test"].id });
+  ok((await call("omar@dar.test", "resolve", { id: wt, note: "Replaced the switch" })).status === 200, "once escalated to the manager, they can act on it");
+  r = await call("sara@dar.test", "create-ticket", { ticket: { category_id: "network", title: "Watch test 2", description: "x", fields: { where: 0 } } });
+  await call("karim@dar.test", "update-ticket", { id: r.body.ticket.id, assignee: PP["karim@dar.test"].id });
+  await call("karim@dar.test", "escalate", { id: r.body.ticket.id, reason: "x", to: PP["omar@dar.test"].id });
+  ok((await call("hany@dar.test", "resolve", { id: r.body.ticket.id, note: "x" })).status === 403, "a ticket escalated to the IT manager is follow-only for the admin too");
+  r = await call("mona@dar.test", "create-ticket", { ticket: { category_id: "newsoft", title: "Need Project", description: "x", fields: { app: "Project", why: "Plans" } } });
+  await call("karim@dar.test", "update-ticket", { id: r.body.ticket.id, assignee: PP["karim@dar.test"].id });
+  ok((await call("omar@dar.test", "approve", { id: r.body.ticket.id })).status === 200, "managers can still approve requests that are with a technician");
+
+  // ── Purchase requests by an IT manager / admin: no approval needed ──
+  r = await call("omar@dar.test", "save-pr", { pr: { lines: [{ name: "Spare SSD", qty: 2, price: 900 }] } });
+  const mpr = r.body.id;
+  r = await call("omar@dar.test", "order-pr", { id: mpr });
+  const mp = r.body.find(p => p.id === mpr);
+  ok(r.status === 200 && mp.status === "ordered" && mp.submittedBy === PP["omar@dar.test"].id && mp.decidedBy === PP["omar@dar.test"].id, "an IT manager's draft goes straight to Ordered (no approval)");
+  r = await call("omar@dar.test", "receive-pr", { id: mpr });
+  ok(r.body.prs.find(p => p.id === mpr).status === "received" && r.body.items.some(i => i.name === "Spare SSD" && i.quantity === 2), "…then Received, and the items go into stock");
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Agent item", qty: 1, price: 10 }] } });
+  ok((await call("karim@dar.test", "order-pr", { id: r.body.id })).status === 400, "a technician's request still needs approval first");
+  // stock: adding with a serial number to an item that went to 0 (the reported case)
+  r = await call("karim@dar.test", "save-stock-item", { isNew: true, item: { name: "120 ssd", category: "spare_parts", model: "Hikvision", quantity: 1 } });
+  const ssd = r.body.find(i => i.name === "120 ssd");
+  await call("karim@dar.test", "adjust-stock", { id: ssd.id, change: -1, reason: "Installed for Mahmoud" });
+  r = await call("karim@dar.test", "adjust-stock", { id: ssd.id, change: 1, reason: "Received from supplier", serials: ["12345"] });
+  ok(r.status === 200 && r.body.find(i => i.id === ssd.id).quantity === 1 && r.body.find(i => i.id === ssd.id).serials[0].serial === "12345", "adding 1 unit with serial 12345 to an item at 0 works");
 
   // ── New Joiner / Leaver form ─────────────────────────────────
   const ob = (fields) => call("sara@dar.test", "create-ticket", { ticket: { category_id: "onboard", title: "People change", description: "x", fields } });
