@@ -832,6 +832,15 @@ async function tests() {
   await call("karim@dar.test", "escalate", { id: bk, reason: "Again", to: PP["omar@dar.test"].id });
   r = await call("omar@dar.test", "update-ticket", { id: bk, assignee: PP["karim@dar.test"].id });
   ok(r.status === 200 && !r.body.ticket.escalated, "handing an escalated ticket to a technician with the normal Assignee dropdown also clears the escalation");
+  // ── A technician is away: only their own manager may hand the ticket to someone else ──
+  ok((await call("hany@dar.test", "update-ticket", { id: bk, assignee: PP["hany@dar.test"].id })).status === 403, "an admin who isn't the technician's manager can't reassign their ticket");
+  ok((await call("omar@dar.test", "update-ticket", { id: bk, assignee: PP["hany@dar.test"].id, priority: "P4" })).status === 403, "the manager can't change anything else while reassigning");
+  ok((await call("omar@dar.test", "update-ticket", { id: bk, assignee: null })).status === 403, "the manager can't leave it unassigned");
+  ok((await call("omar@dar.test", "resolve", { id: bk, note: "x" })).status === 403, "the manager still can't resolve a team member's ticket");
+  n0 = mails.length;
+  r = await call("omar@dar.test", "update-ticket", { id: bk, assignee: PP["hany@dar.test"].id });
+  ok(r.status === 200 && r.body.ticket.assignee === PP["hany@dar.test"].id, "the technician's manager can reassign their ticket to another technician");
+  ok(mails.slice(n0).some(m => m.to === "hany@dar.test" && /assigned/.test(m.subject)) && r.body.ticket.history.some(h => /Assigned to hany by omar/.test(h.d.en)), "the new technician is emailed and History records who reassigned it");
 
   // ── Attachments on replies ───────────────────────────────────
   r = await call("sara@dar.test", "create-ticket", { ticket: { category_id: "other", title: "Files test", description: "x" } });

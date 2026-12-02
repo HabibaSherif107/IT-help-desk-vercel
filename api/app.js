@@ -485,7 +485,14 @@ module.exports = async function handler(req, res) {
       // (and decide approvals), until it is assigned / escalated to them. Unassigned tickets can be picked up.
       if (isIT(role) && t.assignee_id && t.assignee_id !== viewer.id && !mine) {
         const noteOnly = action === "reply" ? !!body.internal : action === "upload-attachment" ? true : ["approve", "reject", "attachment-url"].includes(action);
-        if (!noteOnly) {
+        // Exception: the technician's own manager may hand the ticket to someone else (e.g. the technician is away).
+        // Reassigning only — nothing else may change in the same request, and it can't be left unassigned.
+        let managerReassign = false;
+        if (!noteOnly && action === "update-ticket" && isLead(role) && body.assignee && Object.keys(body).every(k => ["action", "id", "assignee", "viewAs"].includes(k))) {
+          const holder = check(await supabase.from("users").select("manager_id").eq("id", t.assignee_id).maybeSingle());
+          managerReassign = !!holder && holder.manager_id === viewer.id;
+        }
+        if (!noteOnly && !managerReassign) {
           const who = (check(await supabase.from("users").select("name").eq("id", t.assignee_id).maybeSingle()) || {}).name || "another technician";
           return fail(res, 403, `This ticket is with ${who}. You can add internal notes; you can change, resolve or escalate it only once it's assigned or escalated to you.`);
         }
