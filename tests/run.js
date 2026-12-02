@@ -587,7 +587,11 @@ async function tests() {
   const pr2 = r.body.id;
   ok((await call("mona@dar.test", "save-pr", { pr: { id: prId, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 403, "non-IT can't touch requests");
   ok((await call("karim@dar.test", "decide-pr", { id: prId, approve: true })).status === 403, "an agent can't approve");
-  ok((await call("omar@dar.test", "decide-pr", { id: prId, approve: true })).status === 400, "a draft can't be approved before it is submitted");
+  ok(!(await call("omar@dar.test", "list-prs")).body.some(p => p.id === prId) && !(await call("hany@dar.test", "list-prs")).body.some(p => p.id === prId), "a technician's draft is private: the IT manager and admins don't see it");
+  ok((await call("karim@dar.test", "list-prs")).body.some(p => p.id === prId), "…the technician who wrote it does");
+  ok((await call("omar@dar.test", "decide-pr", { id: prId, approve: true })).status === 404 && (await call("hany@dar.test", "order-pr", { id: prId })).status === 404
+    && (await call("hany@dar.test", "save-pr", { pr: { id: prId, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 404 && (await call("hany@dar.test", "delete-pr", { id: prId })).status === 404,
+    "nobody else can approve, order, edit or delete someone's draft");
   n0 = mails.length;
   r = await call("karim@dar.test", "submit-pr", { id: prId });
   pr = r.body.find(p => p.id === prId);
@@ -621,7 +625,10 @@ async function tests() {
   r = await call("karim@dar.test", "stock-history", { id: hdmi.id });
   ok(r.body[0].change === 10 && r.body[0].reason === "Received from " + prId && r.body[0].pr === prId, "the stock history says which request it came from");
   ok((await call("karim@dar.test", "receive-pr", { id: prId })).status === 400, "can't receive twice");
-  await call("omar@dar.test", "submit-pr", { id: pr2 });
+  ok((await call("omar@dar.test", "submit-pr", { id: pr2 })).status === 404, "a manager can't submit a technician's draft for them");
+  await call("karim@dar.test", "submit-pr", { id: pr2 });
+  ok((await call("omar@dar.test", "list-prs")).body.some(p => p.id === pr2), "once submitted, the IT manager sees it");
+  await pool.query("update purchase_requests set submitted_by = $1 where id = $2", [PP["omar@dar.test"].id, pr2]);   // as if the manager had submitted it
   ok((await call("omar@dar.test", "decide-pr", { id: pr2, approve: true })).status === 403, "a manager can't approve a request they submitted");
   n0 = mails.length;
   r = await call("hany@dar.test", "decide-pr", { id: pr2, approve: false, note: "Too expensive" });
@@ -882,9 +889,11 @@ async function tests() {
   await call("hany@dar.test", "admin-save-settings", { values: { kbSuggest: true } });
   r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Report cable", qty: 2, price: 50 }] } });
   const rpr = r.body.id; await call("karim@dar.test", "submit-pr", { id: rpr }); await call("omar@dar.test", "decide-pr", { id: rpr, approve: true });
-  ok((await call("karim@dar.test", "weekly-report", { from: wkFrom, to: wkTo })).status === 403, "only IT managers and admins can see the weekly report");
-  ok((await call("omar@dar.test", "weekly-report", { from: wkTo, to: wkFrom })).status === 400, "the date range is checked");
-  r = await call("omar@dar.test", "weekly-report", { from: wkFrom, to: wkTo });
+  ok((await call("karim@dar.test", "weekly-report", { from: wkFrom, to: wkTo })).status === 403 && (await call("omar@dar.test", "weekly-report", { from: wkFrom, to: wkTo })).status === 403, "only admins can see the weekly report (not technicians or IT managers)");
+  ok((await call("hany@dar.test", "weekly-report", { from: wkFrom, to: wkTo, viewAs: "manager" })).status === 403, "…not even an admin previewing as IT manager");
+  ok((await call("hany@dar.test", "weekly-report", { from: wkTo, to: wkFrom })).status === 400, "the date range is checked");
+  const secret = (await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Secret draft item", qty: 1, price: 5 }] } })).body.id;
+  r = await call("hany@dar.test", "weekly-report", { from: wkFrom, to: wkTo });
   const rep = r.body, has = (area, re) => rep.entries.some(x => x.area === area && re.test(x.en));
   ok(r.status === 200 && rep.entries.length > 20, "the report gathers this week's changes into one list");
   ok(has("tickets", /IT-\d+ “.+”: Ticket created/) && has("tickets", /Escalated/), "tickets: created, escalated, … (from ticket history, with the title)");
@@ -896,7 +905,19 @@ async function tests() {
   ok(rep.entries.every(x => x.ar && x.en) && rep.entries.some(x => /أضاف جهاز/.test(x.ar)), "every line is in English and Arabic");
   ok(rep.summary.ticketsOpened > 0 && rep.summary.devicesAdded >= 1 && rep.summary.stockOut >= 1 && rep.summary.prsSubmitted >= 1 && rep.summary.peopleAdded >= 1 && rep.summary.settingsChanged >= 1, "the summary counts this week's changes");
   ok(rep.entries.every((x, i, a) => i === 0 || a[i - 1].ts >= x.ts), "newest change first");
-  const old = (await call("omar@dar.test", "weekly-report", { from: "2020-01-01T00:00:00Z", to: "2020-01-08T00:00:00Z" })).body;
+  ok(!rep.entries.some(x => x.ref === secret), "a technician's draft purchase request doesn't appear in the admin's report");
+  // Every line says where it leads, so it can be clicked to open exactly that item.
+  const g = re => (rep.entries.find(x => re.test(x.en)) || {}).go || {};
+  const mouse = (await call("hany@dar.test", "list-stock")).body.find(i => i.name === "Report Mouse");
+  ok(g(/IT-\d+ “.+”: Ticket created/).k === "ticket" && /^IT-\d+$/.test(g(/IT-\d+ “.+”: Ticket created/).id), "a ticket line opens that ticket");
+  ok(g(/Report Mouse: -1/).k === "stock" && g(/Report Mouse: -1/).id === mouse.id && g(/Added stock item Report Mouse/).id === mouse.id, "a stock line opens that exact stock item");
+  ok(g(new RegExp(rpr + ": submitted")).k === "pr" && g(new RegExp(rpr + ": submitted")).id === rpr, "a purchase-request line opens that request");
+  ok(g(new RegExp("Added device " + rl.id)).k === "asset" && g(new RegExp("Added device " + rl.id)).id === rl.id, "a device line opens that device");
+  ok(g(/Added person Report Person/).k === "admin" && g(/Added person Report Person/).id === "users" && /@/.test(g(/Added person Report Person/).q), "a people line opens Admin → Users, searched for that person");
+  ok(g(/Changed settings: General/).k === "admin" && g(/Changed settings: General/).id === "general", "a settings line opens the matching Admin Console tab");
+  await call("karim@dar.test", "delete-pr", { id: secret });
+  ok(!(await call("hany@dar.test", "weekly-report", { from: wkFrom, to: wkTo })).body.entries.some(x => x.ref === secret), "…nor does deleting it");
+  const old = (await call("hany@dar.test", "weekly-report", { from: "2020-01-01T00:00:00Z", to: "2020-01-08T00:00:00Z" })).body;
   ok(old.entries.length === 0 && old.summary.ticketsOpened === 0, "a week with no activity is empty");
 
   // ── Managers / admins only follow tickets that are with someone else ──

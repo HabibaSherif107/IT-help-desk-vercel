@@ -24,6 +24,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .hov:hover{background:#231F1E !important;}
 .tile{transition:border-color .15s ease,transform .15s ease;} .tile:hover{border-color:#E11A22 !important;transform:translateY(-2px);}
 @media (prefers-reduced-motion:reduce){.tile,.tile:hover{transition:none;transform:none;}}
+.rep-row:hover td,.rep-row:focus-visible td{background:#E11A2214;} .rep-row:focus-visible{outline:2px solid #E11A22;outline-offset:-2px;}
 @media (max-width:860px){
   .sidebar{position:fixed !important;left:0;top:0;bottom:0;z-index:800;transform:translateX(-100%);transition:transform .25s ease;}
   html[dir="rtl"] .sidebar{left:auto;right:0;transform:translateX(100%);}
@@ -270,6 +271,7 @@ const S = {
   rl_when:["When","متى"], rl_time:["Time","الوقت"], rl_area:["Area","القسم"], rl_what:["What changed","ما الذي تغيّر"], rl_by:["By","بواسطة"], rl_changes:["changes","تغيير"],
   rep_prev:["← Previous week","← الأسبوع السابق"], rep_this:["This week","هذا الأسبوع"], rep_next:["Next week →","الأسبوع التالي →"], rep_custom:["Or choose dates:","أو اختر التواريخ:"],
   rep_search:["Search the log…","ابحث في السجل…"], rep_all_areas:["All areas","كل الأقسام"], rep_anyone:["Anyone","أي شخص"], rep_count:["{n} changes","{n} تغيير"],
+  rep_open_hint:["Click a line to open that item.","اضغط على أي سطر لفتح العنصر نفسه."], rep_gone:["This item can't be opened: it was deleted or isn't available to you.","لا يمكن فتح هذا العنصر: تم حذفه أو غير متاح لك."], rep_open:["Open","فتح"],
   rep_csv:["⬇ Download (Excel)","⬇ تنزيل (Excel)"], rep_none:["Nothing changed in these dates.","لا توجد تغييرات في هذه التواريخ."],
   rep_truncated:["Showing the latest 5,000 changes; choose fewer dates to see everything.","يظهر آخر 5000 تغيير؛ اختر تواريخ أقل لرؤية الكل."], loading_short:["Loading…","جارٍ التحميل…"],
   sn_title:["Serial numbers","الأرقام التسلسلية"], sn_count:["{n} of {q} units have a serial number","{n} من {q} وحدة لها رقم تسلسلي"], sn_none:["No serial numbers yet.","لا توجد أرقام تسلسلية بعد."],
@@ -1060,10 +1062,10 @@ function ListsEditor({busy,save}){
       e("button",{disabled:busy||!dirty,onClick:()=>setLists(clone(CFG.lists||{})),style:BS},t("undo_changes")),
       e("button",{id:"lists-save",disabled:busy||!dirty,onClick:async()=>{ if(await save(lists)) setLists(clone(CFG.lists||{})); },style:BP},busy?t("saving"):t("save_changes"))));
 }
-function Admin({setCfg,toast,onKB}){
-  const [tab,setTab]=useState("cats");
+function Admin({setCfg,toast,onKB,tab0,q0}){
+  const [tab,setTab]=useState(tab0||"cats");
   const [ed,setEd]=useState(null), [del,setDel]=useState(null), [busy,setBusy]=useState(false), [err,setErr]=useState("");
-  const [uf,setUf]=useState("all"), [uq,setUq]=useState(""), [ud,setUd]=useState(""), [us,setUs]=useState(""), [ur,setUr]=useState("");
+  const [uf,setUf]=useState("all"), [uq,setUq]=useState(q0||""), [ud,setUd]=useState(""), [us,setUs]=useState(""), [ur,setUr]=useState("");
   const UF=[["added","df_user_added",p=>p.added],["login","df_last_login",p=>p.lastLogin]];
   const [udf,setUdf]=useDateFilter(UF);
   const [draft,setDraft]=useState(()=>clone({prio:CFG.prio,impacts:CFG.impacts,urgencies:CFG.urgencies,matrix:CFG.matrix,statuses:CFG.statuses,
@@ -1455,7 +1457,7 @@ const addDays=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; 
 const weekStartOf=d=>{ const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-x.getDay()); return x; };   /* weeks run Sunday → Saturday */
 const fmtDayLong=d=>new Date(d).toLocaleDateString(AR()?"ar-EG-u-nu-latn":"en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 const fmtTime=d=>new Date(d).toLocaleTimeString(AR()?"ar-EG-u-nu-latn":"en-GB",{hour:"2-digit",minute:"2-digit"});
-function WeeklyReport({toast}){
+function WeeklyReport({toast,onGo}){
   const [ws,setWs]=useState(()=>weekStartOf(new Date())), [custom,setCustom]=useState(null);
   const [data,setData]=useState(null), [err,setErr]=useState(""), [area,setArea]=useState(""), [who,setWho]=useState(""), [q,setQ]=useState("");
   const from=custom&&custom.from?new Date(custom.from+"T00:00"):ws, to=custom&&custom.to?addDays(new Date(custom.to+"T00:00"),1):addDays(ws,7);
@@ -1510,12 +1512,13 @@ function WeeklyReport({toast}){
         e("input",{id:"rep-search","aria-label":t("rep_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("rep_search"),style:{...IS,flex:"1 1 200px",maxWidth:300,padding:"8px 12px"}}),
         e("select",{id:"rep-area","aria-label":t("rl_area"),value:area,onChange:ev=>setArea(ev.target.value),style:{...IS,width:"auto",padding:"8px 10px"}},e("option",{value:""},t("rep_all_areas")),RAREAS.map(a=>e("option",{key:a[0],value:a[0]},a[1]+" "+t(a[2])))),
         e("select",{id:"rep-who","aria-label":t("rl_by"),value:who,onChange:ev=>setWho(ev.target.value),style:{...IS,width:"auto",padding:"8px 10px"}},e("option",{value:""},t("rep_anyone")),people.map(id=>e("option",{key:id,value:id},pname(id)))),
-        e("span",{style:{fontSize:"0.8rem",color:"#8A8583"}},t("rep_count",{n:rows.length})),
+        e("span",{style:{fontSize:"0.8rem",color:"#8A8583"}},t("rep_count",{n:rows.length})+" · "+t("rep_open_hint")),
         e("span",{style:{marginInlineStart:"auto",display:"flex",gap:6}},e("button",{id:"rep-print",onClick:print,style:BSm},t("print")),e("button",{id:"rep-csv",onClick:csv,style:BSm},t("rep_csv")))),
       data.truncated&&e("div",{style:{fontSize:"0.8rem",color:"#F59E0B",marginBottom:8}},t("rep_truncated")),
       rows.length?e("div",{style:{overflowX:"auto"}},e("table",{id:"rep-table",style:{width:"100%",borderCollapse:"collapse",fontSize:"0.84rem",minWidth:700}},
         e("thead",null,e("tr",null,[t("rl_when"),t("rl_area"),t("rl_what"),t("rl_by")].map((h,i)=>e("th",{key:i,style:{...HEAD,textAlign:"start",padding:"8px 10px",borderBottom:"1px solid #332C2B",whiteSpace:"nowrap"}},h)))),
-        e("tbody",null,rows.map((x,i)=>e("tr",{key:i},
+        e("tbody",null,rows.map((x,i)=>e("tr",{key:i,className:x.go?"rep-row":"",tabIndex:x.go?0:undefined,role:x.go?"link":undefined,"aria-label":x.go?t("rep_open")+": "+(AR()?x.ar:x.en):undefined,
+            onClick:x.go?()=>onGo(x.go):undefined,onKeyDown:x.go?ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); onGo(x.go); } }:undefined,style:{cursor:x.go?"pointer":"default"}},
           e("td",{style:{padding:"8px 10px",borderBottom:"1px solid #231F1E",whiteSpace:"nowrap",color:"#8A8583",verticalAlign:"top"}},fmtDayLong(x.ts),e("div",{style:{fontSize:"0.75rem"}},fmtTime(x.ts))),
           e("td",{style:{padding:"8px 10px",borderBottom:"1px solid #231F1E",whiteSpace:"nowrap",verticalAlign:"top"}},areaOf(x.area)[1]+" "+t(areaOf(x.area)[2])),
           e("td",{dir:AR()?"rtl":"ltr",style:{padding:"8px 10px",borderBottom:"1px solid #231F1E",overflowWrap:"anywhere",verticalAlign:"top",textAlign:"start"}},AR()?x.ar:x.en),
@@ -1527,7 +1530,7 @@ function WeeklyReport({toast}){
 const NAV = {
   requester:[["home","🏠","nav_home"],["mine","📨","nav_mine"],["kb","📘","nav_kb"]],
   agent:[["queue","📥","nav_queue"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"]],
-  manager:[["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["report","📈","nav_report"],["rules","🔀","nav_rules"]],
+  manager:[["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["rules","🔀","nav_rules"]],
   admin:[["admin","🛡️","nav_admin"],["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["report","📈","nav_report"],["rules","🔀","nav_rules"]],
 };
 const TITLE = {home:"title_home",mine:"nav_mine",kb:"nav_kb",queue:"nav_queue",dash:"title_dash",approvals:"nav_approvals",rules:"nav_rules",admin:"nav_admin",assets:"title_assets",report:"title_report",stock:"title_stock",purchases:"nav_pr"};
@@ -1544,6 +1547,7 @@ function App(){
   const [stock,setStock]=useState([]), [stockSel,setStockSel]=useState(null), [stockEd,setStockEd]=useState(null), [stockDel,setStockDel]=useState(null);
   const [prs,setPrs]=useState([]), [prSel,setPrSel]=useState(null), [prEd,setPrEd]=useState(null), [prDel,setPrDel]=useState(null);
   const [view,setView]=useState(null);
+  const [adminAt,setAdminAt]=useState(null);   // weekly report → open a given Admin Console tab
   const [sel,setSel]=useState(null), [newT,setNewT]=useState(null), [kb,setKb]=useState(null);
   const [toastS,setToastS]=useState(null), [nav,setNav]=useState(false), [lang,setLangS]=useState(LANG);
   const [,tick]=useState(0);
@@ -1578,7 +1582,14 @@ function App(){
   const approverOfAny=tickets.some(x=>x.approval&&x.approval.by===me);
   if(!isLeadRole(role)&&approverOfAny) navItems=[...navItems,["approvals","✅","nav_approvals"]];
   const cur=view&&navItems.some(n=>n[0]===view)?view:navItems[0][0];
-  const go=v=>{ setView(v); setNav(false); };
+  const go=v=>{ setView(v); setNav(false); setAdminAt(null); };
+  // Weekly report: open exactly the ticket / device / stock item / purchase request / admin screen a line is about.
+  const repGo=g=>{ const id=g.id;
+    if(g.k==="ticket"){ if(!tickets.some(x=>x.id===id)) return toast(t("rep_gone"),"error"); go("queue"); setSel(id); }
+    else if(g.k==="asset"){ if(!assets.some(x=>x.id===id)) return toast(t("rep_gone"),"error"); go("assets"); setAssetSel(id); }
+    else if(g.k==="stock"){ if(!stock.some(x=>x.id===id)) return toast(t("rep_gone"),"error"); go("stock"); setStockSel(id); }
+    else if(g.k==="pr"){ if(!prs.some(x=>x.id===id)) return toast(t("rep_gone"),"error"); go("purchases"); setPrSel(id); }
+    else if(g.k==="admin"){ go("admin"); setAdminAt({tab:id,q:g.q||"",n:Date.now()}); } };
   const onChanged=tk=>setTickets(ts=>ts.some(x=>x.id===tk.id)?ts.map(x=>x.id===tk.id?tk:x):[tk,...ts]);
   const pending=tickets.filter(x=>x.approval&&x.approval.state==="pending"&&(x.approval.by===me||isLeadRole(role))).length;
   const unassigned=isITRole(role)?tickets.filter(x=>!x.assignee&&isOpen(x)).length:0;
@@ -1630,8 +1641,8 @@ function App(){
     onRestock:list=>{ if(!list.length) return; setAErr(""); go("purchases");
       setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serials:"",quantity:0,min:"",notes:""}});}});
   else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
-  else if(cur==="report") body=e(WeeklyReport,{toast});
-  else if(cur==="admin") body=e(Admin,{setCfg,toast,onKB:setKb});
+  else if(cur==="report") body=e(WeeklyReport,{toast,onGo:repGo});
+  else if(cur==="admin") body=e(Admin,{key:adminAt?adminAt.n:0,tab0:adminAt&&adminAt.tab,q0:adminAt&&adminAt.q,setCfg,toast,onKB:setKb});
 
   return e("div",{"data-lang":lang,style:{display:"flex",minHeight:"100vh"}},
     nav&&e("div",{className:"overlay",onClick:()=>setNav(false)}),

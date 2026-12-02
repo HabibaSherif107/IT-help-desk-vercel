@@ -51,6 +51,7 @@ Same columns as the sheet: **Category · Item name · Brand / Model · Quantity 
 ### Purchase Requests (replaces the "IT Purchase Request" sheet)
 Same layout as the sheet: **# · Item name · Product link · Quantity · Unit price (EGP) · Total price (EGP)**, with the **Grand total** worked out automatically. Each request gets its own running number that is never reused: `PR-001` … `PR-999`, then `PR-1000`, `PR-1001` …. Requests made with earlier formats are converted once when `schema.sql` is run (`PR-00001` → `PR-001`; month-based ones such as `PR-1126` get the next running numbers).
 - The paper signatures are now steps in the app: **Draft → Submit for approval → Approved / Rejected → Ordered → Received.** The *Submitted by* and *Approved by* boxes fill in automatically with names and dates.
+- **Drafts are private:** a draft is seen only by the person who wrote it — not the IT manager or admins — until it's submitted. (A rejected request that the technician edits becomes a draft again, so it is private again until re-submitted.) Others' drafts don't appear in the Weekly report either.
 - **IT managers and admins skip approval:** their own requests go **Draft → Ordered → Received** ("🛒 Mark as ordered (no approval needed)"); they are recorded as both submitter and approver. Technicians still submit for approval.
 - When a request is submitted, the IT managers and admins get a bilingual email listing the items and the total. The person who submitted it is emailed the decision; a rejection includes the reason. A manager can't approve their own request.
 - A rejected request can be fixed and submitted again. Drafts and rejected requests can be deleted.
@@ -77,10 +78,12 @@ Admins can add, rename, reorder and delete the options of these dropdowns, in En
 ### People: department and company sector
 In **Admin Console → Users & roles** you can search people and filter **Signed in** / **Not signed in yet** (with the last sign-in time). Each person has a **Department** and, next to it, a **Company sector** chosen from a fixed list: *Shell, Chipsy, Jammy*. The sector also shows as a column in the people table.
 
-### Weekly report (IT managers and admins)
+### Weekly report (admins only)
 **📈 Weekly report** in the menu shows everything that changed in one week (Sunday → Saturday; ← / → to move between weeks, or pick any dates):
 - **Summary:** tickets opened / resolved / escalated and approvals decided; purchase requests submitted / approved / received; stock units in and out and items added; devices added, handed over, returned and retired / deleted; people added; settings changes. Click a box to show only that area.
 - **One log of every change**, newest first, with when, the area, what changed and who did it: ticket history, purchase-request steps (with totals), stock quantity changes (with the reason), stock items added / edited / deleted, devices added / edited / deleted / handed over / returned, people added or edited, and every Admin Console change. Filter by area, person or text.
+- **Click any line to open exactly that item:** the ticket, device, stock item or purchase request opens in its own window; a person opens Admin Console → Users already searched for them; a settings change opens the matching Admin Console tab. Something deleted since then can't be opened (a message says so).
+- Technicians and IT managers don't see the report (not in their menu, and the server refuses it).
 - **🖨 Print** gives a one-page report; **⬇ Download (Excel)** saves the log as a CSV that opens in Excel (Arabic included).
 Changes made before this feature existed only appear where they were already recorded (tickets, device hand-overs, stock quantities).
 

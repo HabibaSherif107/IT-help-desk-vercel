@@ -313,9 +313,10 @@ module.exports = async function handler(req, res) {
       return res.status(200).json(rows.map(IT.shapeAsset));
     }
 
-    // ── Weekly report: everything that changed between two moments, in one list (IT managers / admins) ──
+    // ── Weekly report: everything that changed between two moments, in one list (admins only) ──
+    // Each entry carries `go` = { k: ticket | asset | stock | pr | admin, id } so the screen can open exactly that item.
     if (action === "weekly-report") {
-      if (!isLead(role)) return fail(res, 403, "Only IT managers and admins can see the report.");
+      if (role !== "admin") return fail(res, 403, "Only admins can see the weekly report.");
       const from = new Date(body.from), to = new Date(body.to);
       if (isNaN(from) || isNaN(to) || to <= from || to - from > 400 * 86400000) return fail(res, 400, "Choose a valid date range (up to about a year).");
       const F = from.toISOString(), T = to.toISOString();
@@ -328,20 +329,29 @@ module.exports = async function handler(req, res) {
       const [tk, devs, items] = await Promise.all([byId("tickets", "id, title", ids(tev, "ticket_id")), byId("assets", "id, model, type", ids(aev, "asset_id")), byId("stock_items", "id, name", ids(mv, "item_id"))]);
       const out = [];
       const iso = v => "\u2068" + v + "\u2069";   // keeps an English name / number in place inside an Arabic sentence
-      const push = (ts, area, actn, by, ref, en, ar) => out.push({ ts: new Date(ts).getTime(), area, action: actn, by: by || null, ref: ref || "", en, ar });
+      const push = (ts, area, actn, by, ref, en, ar, go) => out.push({ ts: new Date(ts).getTime(), area, action: actn, by: by || null, ref: ref || "", en, ar, go: go || null });
+      // Stock is logged by name in the change log: find the item it belongs to now. Other people's drafts stay private.
+      const [allItems, drafts] = await Promise.all([
+        supabase.from("stock_items").select("id, name").then(check),
+        supabase.from("purchase_requests").select("id, created_by").eq("status", "draft").then(check)]);
+      // Which Admin Console tab a settings change belongs to.
+      const adminTab = en => /department/i.test(en) ? "depts" : /categor/i.test(en) ? "cats" : /canned/i.test(en) ? "canned" : /knowledge/i.test(en) ? "kb"
+        : /dropdown/i.test(en) ? "lists" : /Priority/.test(en) ? "prio" : /Statuses/i.test(en) ? "status" : "general";
+      const itemByName = n => ((allItems || []).find(x => x.name === n) || {}).id;
+      const privateDraft = new Set((drafts || []).filter(d => d.created_by !== viewer.id).map(d => d.id));
       // Tickets: their own history
       for (const e of tev || []) {
         let d = e.detail; try { const j = JSON.parse(d); if (j && typeof j === "object") d = j; } catch (_) {}
         const de = typeof d === "object" && d ? d.en : String(d || e.type), da = typeof d === "object" && d ? d.ar : de;
         const title = (tk.find(x => x.id === e.ticket_id) || {}).title || "";
-        push(e.created_at, "tickets", e.type, e.actor_id, e.ticket_id, `${e.ticket_id} “${title}”: ${de}`, `${iso(e.ticket_id)} «${iso(title)}»: ${da}`);
+        push(e.created_at, "tickets", e.type, e.actor_id, e.ticket_id, `${e.ticket_id} “${title}”: ${de}`, `${iso(e.ticket_id)} «${iso(title)}»: ${da}`, { k: "ticket", id: e.ticket_id });
       }
       // Devices handed over / returned
       for (const e of aev || []) {
         const dv = devs.find(x => x.id === e.asset_id) || {};
         const f = e.from_id ? nm(e.from_id) : "IT stock", t2 = e.to_id ? nm(e.to_id) : "IT stock";
         const fa = e.from_id ? nm(e.from_id) : "مخزن التقنية", ta = e.to_id ? nm(e.to_id) : "مخزن التقنية";
-        push(e.created_at, "assets", e.to_id ? "handed-over" : "returned", e.actor_id, e.asset_id, `${e.asset_id} · ${dv.model || ""}: ${f} → ${t2}${e.note ? " — " + e.note : ""}`, `${iso(e.asset_id + " · " + (dv.model || ""))}: من ${iso(fa)} إلى ${iso(ta)}${e.note ? " — " + iso(e.note) : ""}`);
+        push(e.created_at, "assets", e.to_id ? "handed-over" : "returned", e.actor_id, e.asset_id, `${e.asset_id} · ${dv.model || ""}: ${f} → ${t2}${e.note ? " — " + e.note : ""}`, `${iso(e.asset_id + " · " + (dv.model || ""))}: من ${iso(fa)} إلى ${iso(ta)}${e.note ? " — " + iso(e.note) : ""}`, { k: "asset", id: e.asset_id });
       }
       // Stock quantity changes
       for (const m of mv || []) {
@@ -350,13 +360,23 @@ module.exports = async function handler(req, res) {
         const rAr = m.pr_id ? "تم الاستلام من طلب الشراء " + m.pr_id : m.reason === "Opening stock" ? "رصيد افتتاحي" : (m.reason || "");
         const rEn = m.pr_id ? "Received from purchase request " + m.pr_id : (m.reason || "");
         const sns = (m.serials || []).length ? ` (SN: ${m.serials.join(", ")})` : "";
-        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign}${sns} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign + sns)} (الآن ${m.quantity_after}) — ${rAr}`);
+        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign}${sns} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign + sns)} (الآن ${m.quantity_after}) — ${rAr}`, { k: "stock", id: m.item_id });
       }
       // Everything else that was recorded in the change log
-      for (const a of act || []) push(a.created_at, a.area, a.action, a.actor_id, a.ref, a.en, a.ar);
+      const goOf = a => a.area === "purchases" ? { k: "pr", id: a.ref } : a.area === "assets" ? { k: "asset", id: a.ref }
+        : a.area === "stock" ? (itemByName(a.ref) ? { k: "stock", id: itemByName(a.ref) } : null)
+        : a.area === "tickets" && a.ref ? { k: "ticket", id: a.ref }
+        : a.area === "users" ? { k: "admin", id: "users", q: a.ref || "" }
+        : a.area === "settings" ? { k: "admin", id: adminTab(a.en || "") } : null;
+      // A draft deleted by its author never left their hands: hide its whole trail too.
+      for (const a of act || []) if (a.area === "purchases" && a.action === "deleted" && /\(draft\)/.test(a.en || "") && a.actor_id !== viewer.id) privateDraft.add(a.ref);
+      for (const a of act || []) {
+        if (a.area === "purchases" && a.actor_id !== viewer.id && privateDraft.has(a.ref)) continue;
+        push(a.created_at, a.area, a.action, a.actor_id, a.ref, a.en, a.ar, goOf(a));
+      }
       // People added (from their account), unless already in the change log
       for (const u of members.filter(u => inR(u.created_at))) if (!(act || []).some(a => a.area === "users" && a.action === "added" && a.ref === u.email))
-        push(u.created_at, "users", "added", null, u.email, `${u.name} (${u.email}) joined the help desk`, `انضم ${u.name} (${u.email}) إلى مكتب الدعم`);
+        push(u.created_at, "users", "added", null, u.email, `${u.name} (${u.email}) joined the help desk`, `انضم ${u.name} (${u.email}) إلى مكتب الدعم`, { k: "admin", id: "users", q: u.email });
       out.sort((a, b) => b.ts - a.ts);
       const count = (area, acts) => out.filter(x => x.area === area && (!acts || acts.includes(x.action))).length;
       const sumMv = sgn => (mv || []).filter(m => sgn > 0 ? m.change > 0 : m.change < 0).reduce((s2, m) => s2 + Math.abs(m.change), 0);

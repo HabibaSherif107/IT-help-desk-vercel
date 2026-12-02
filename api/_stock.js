@@ -44,8 +44,10 @@ async function takeSerials(list) {
   return { list: raw };
 }
 const snTxt = l => l && l.length ? ` (SN: ${l.join(", ")})` : "";
-async function listPRs() {
-  const prs = check(await supabase.from("purchase_requests").select("*").order("created_at", { ascending: false })) || [];
+// A draft is private to the person who created it: nobody else (not even the IT manager or an admin) sees it until it's submitted.
+const hiddenDraft = (p, viewerId) => p && p.status === "draft" && p.created_by !== viewerId;
+async function listPRs(viewerId) {
+  const prs = (check(await supabase.from("purchase_requests").select("*").order("created_at", { ascending: false })) || []).filter(p => !hiddenDraft(p, viewerId));
   const lines = prs.length ? check(await supabase.from("purchase_request_lines").select("*").in("pr_id", prs.map(p => p.id))) || [] : [];
   return prs.map(p => {
     const ls = lines.filter(l => l.pr_id === p.id).sort((a, b) => a.line_no - b.line_no).map(l => ({
@@ -221,7 +223,7 @@ async function handle(action, { body, viewer, role, me }) {
   }
 
   // ── Purchase requests ──────────────────────────────────────
-  if (action === "list-prs") return { body: await listPRs() };
+  if (action === "list-prs") return { body: await listPRs(viewer.id) };
 
   if (action === "save-pr") {
     const p = body.pr || {};
@@ -231,7 +233,7 @@ async function handle(action, { body, viewer, role, me }) {
     let id;
     if (p.id) {
       const pr = await getPR(p.id);
-      if (!pr) return bad("Purchase request not found.", 404);
+      if (!pr || hiddenDraft(pr, viewer.id)) return bad("Purchase request not found.", 404);
       if (!["draft", "rejected"].includes(pr.status)) return bad("Only drafts or rejected requests can be edited.");
       if (pr.created_by !== viewer.id && !isLead(role)) return bad("Only the person who created it or the IT manager can edit it.", 403);
       id = pr.id;
@@ -243,11 +245,11 @@ async function handle(action, { body, viewer, role, me }) {
     }
     check(await supabase.from("purchase_request_lines").insert(cl.lines.map(l => ({ ...l, pr_id: id }))));
     await prLog(viewer, p.id ? "edited" : "added", id, p.id ? "edited" : "created", p.id ? "عُدّل" : "أُنشئ");
-    return { body: { id, prs: await listPRs() } };
+    return { body: { id, prs: await listPRs(viewer.id) } };
   }
 
   const pr = await getPR(body.id);
-  if (!pr) return bad("Purchase request not found.", 404);
+  if (!pr || hiddenDraft(pr, viewer.id)) return bad("Purchase request not found.", 404);
 
   if (action === "submit-pr") {
     if (!["draft", "rejected"].includes(pr.status)) return bad("This request has already been submitted.");
@@ -259,7 +261,7 @@ async function handle(action, { body, viewer, role, me }) {
     const approvers = users.filter(u => u.active !== false && isLead(itRoleOf(u)) && u.id !== viewer.id).map(u => u.email);
     await prLog(viewer, "submitted", pr.id, "submitted for approval", "أُرسل للموافقة");
     await emailPR("submitted", { ...pr, id: pr.id }, approvers, { by: me.name });
-    return { body: await listPRs() };
+    return { body: await listPRs(viewer.id) };
   }
 
   if (action === "decide-pr") {
@@ -274,7 +276,7 @@ async function handle(action, { body, viewer, role, me }) {
     const users = await IT.loadUsers();
     const to = [pr.submitted_by, pr.created_by].map(id => (users.find(u => u.id === id) || {}).email);
     await emailPR(approve ? "approved" : "rejected", pr, to, { by: me.name, note });
-    return { body: await listPRs() };
+    return { body: await listPRs(viewer.id) };
   }
 
   if (action === "order-pr") {
@@ -288,11 +290,11 @@ async function handle(action, { body, viewer, role, me }) {
       check(await supabase.from("purchase_requests").update({ status: "ordered", ordered_at: nowIso(), submitted_by: viewer.id, submitted_at: nowIso(),
         decided_by: viewer.id, decided_at: nowIso(), decision_note: "No approval needed (IT manager / admin)", updated_at: nowIso() }).eq("id", pr.id));
       await prLog(viewer, "ordered", pr.id, "ordered from the supplier (no approval needed)", "طُلب من المورد (لا يحتاج موافقة)");
-      return { body: await listPRs() };
+      return { body: await listPRs(viewer.id) };
     }
     check(await supabase.from("purchase_requests").update({ status: "ordered", ordered_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
     await prLog(viewer, "ordered", pr.id, "ordered from the supplier", "طُلب من المورد");
-    return { body: await listPRs() };
+    return { body: await listPRs(viewer.id) };
   }
 
   if (action === "receive-pr") {
@@ -323,7 +325,7 @@ async function handle(action, { body, viewer, role, me }) {
     }
     check(await supabase.from("purchase_requests").update({ status: "received", received_by: viewer.id, received_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
     await prLog(viewer, "received", pr.id, "received; items added to stock", "تم الاستلام وأُضيفت الأصناف للمخزون");
-    return { body: { prs: await listPRs(), items: await listStock() } };
+    return { body: { prs: await listPRs(viewer.id), items: await listStock() } };
   }
 
   if (action === "delete-pr") {
@@ -332,9 +334,9 @@ async function handle(action, { body, viewer, role, me }) {
     const delTotal = await prTotal(pr.id);
     check(await supabase.from("purchase_requests").delete().eq("id", pr.id));
     await IT.logActivity(viewer.id, "purchases", "deleted", pr.id, `${pr.id}: deleted (${pr.status}) · ${delTotal} EGP`, `${pr.id}: حُذف (${pr.status}) · ${delTotal} جنيه`);
-    return { body: await listPRs() };
+    return { body: await listPRs(viewer.id) };
   }
   return null;
 }
 
-module.exports = { handle, stockStatus };
+module.exports = { hiddenDraft, handle, stockStatus };
