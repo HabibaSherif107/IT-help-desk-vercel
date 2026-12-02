@@ -294,6 +294,17 @@ async function tests() {
   ok((await call("karim@dar.test", "reply", { id: t5.id, text: "Hi Sara" })).status === 403, "technician can't send a public reply on a colleague's ticket");
   r = await call("karim@dar.test", "reply", { id: t5.id, text: "FYI: same issue last month", internal: true });
   ok(r.status === 200, "technician can add an internal note on a colleague's ticket");
+  // A ticket the admin assigns straight to someone else is hidden from other technicians.
+  r = await call("sara@dar.test", "create-ticket", { ticket: { category_id: "other", title: "Private to Omar", description: "x" } });
+  const hid = r.body.ticket.id;
+  ok((await call("karim@dar.test", "list-tickets")).body.some(x => x.id === hid), "technicians see unassigned tickets (so they can pick them up)");
+  ok((await call("hany@dar.test", "update-ticket", { id: hid, assignee: P["omar@dar.test"].id })).status === 200, "(admin assigns it to someone else)");
+  ok(!(await call("karim@dar.test", "list-tickets")).body.some(x => x.id === hid), "a ticket assigned to someone else is not in a technician's list");
+  ok((await call("karim@dar.test", "reply", { id: hid, text: "note", internal: true })).status === 403, "…and the technician can't open or act on it directly");
+  ok((await call("omar@dar.test", "list-tickets")).body.some(x => x.id === hid) && (await call("hany@dar.test", "list-tickets")).body.some(x => x.id === hid), "IT managers and admins still see it");
+  ok((await call("karim@dar.test", "list-tickets")).body.some(x => x.id === t5.id), "a technician still sees a ticket they escalated, to follow it");
+  r = await call("omar@dar.test", "update-ticket", { id: hid, assignee: P["karim@dar.test"].id });
+  ok((await call("karim@dar.test", "list-tickets")).body.some(x => x.id === hid), "once it's assigned to the technician, they see it");
   r = await call("omar@dar.test", "update-ticket", { id: t5.id, assignee: P["karim@dar.test"].id });
   ok(r.body.ticket.assignee === P["karim@dar.test"].id && mails.some(m => m.to === "karim@dar.test" && m.subject.includes(t5.id) && /assigned/.test(m.subject)), "manager can hand it back; technician is emailed");
   ok((await call("omar@dar.test", "escalate", { id: t5.id, reason: "x" })).status === 403, "once it's back with the technician, the manager can only follow it (no escalating)");

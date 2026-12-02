@@ -48,8 +48,16 @@ async function patchTicket(id, patch) {
   check(await supabase.from("tickets").update({ ...patch, updated_at: nowIso() }).eq("id", id));
 }
 // Who may see a ticket, and whether they see internal notes.
+// IT managers / admins see every ticket. A technician sees unassigned tickets, tickets assigned to them,
+// ones they escalated away (to follow them) and their own requests — not tickets assigned to a colleague.
 function access(viewer, role, t) {
-  if (isIT(role)) return { see: true, internal: true };
+  if (isLead(role)) return { see: true, internal: true };
+  if (isIT(role)) {
+    const me = viewer.id;
+    if (!t.assignee_id || t.assignee_id === me || t.escalated_from === me || t.escalated_by === me || t.requester_id === me || t.approver_id === me)
+      return { see: true, internal: true };
+    return { see: false, internal: false };
+  }
   if (t.requester_id === viewer.id) return { see: true, internal: false };
   if (t.approver_id === viewer.id) return { see: true, internal: false };
   return { see: false, internal: false };
@@ -192,7 +200,7 @@ module.exports = async function handler(req, res) {
     if (action === "list-tickets") {
       let rows;
       if (isIT(role)) {
-        rows = check(await supabase.from("tickets").select("*").order("created_at", { ascending: false })) || [];
+        rows = (check(await supabase.from("tickets").select("*").order("created_at", { ascending: false })) || []).filter(t => access(viewer, role, t).see);
       } else {
         const own = check(await supabase.from("tickets").select("*").eq("requester_id", viewer.id)) || [];
         const toApprove = check(await supabase.from("tickets").select("*").eq("approver_id", viewer.id)) || [];
