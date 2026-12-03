@@ -320,6 +320,8 @@ const S = {
   pr_wait_note:["Waiting for the IT manager's approval. They were emailed.","بانتظار موافقة مدير التقنية، وتم إرسال بريد له."],
   print:["🖨 Print","🖨 طباعة"], signature:["Signature","التوقيع"], decision_note:["Note","ملاحظة"],
   toast_pr_saved:["Saved as draft","تم الحفظ كمسودة"], toast_pr_submitted:["Sent for approval","تم الإرسال للموافقة"], toast_pr_approved:["Approved","تمت الموافقة"],
+  pr_resubmit:["✎ Edit & resubmit","✎ تعديل وإعادة التقديم"], pr_resubmit_title:["New request from cancelled {id}","طلب جديد من الطلب الملغى {id}"],
+  pr_resubmit_hint:["The items of {id} are copied here. Change what you need and send it; it gets a new number and {id} stays cancelled.","تم نسخ أصناف {id} هنا. عدّل ما تريد ثم أرسله؛ سيأخذ رقمًا جديدًا ويبقى {id} ملغى."],
   pr_cancel:["⊘ Cancel request","⊘ إلغاء الطلب"], pr_cancel_go:["⊘ Cancel this request","⊘ إلغاء هذا الطلب"], pr_cancel_back:["Don't cancel","تراجع"],
   pr_cancel_reason:["Why is it cancelled? *","سبب الإلغاء *"], pr_cancelled_by:["Cancelled by","ألغاه"], pr_cancel_note:["Reason for cancelling","سبب الإلغاء"],
   pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
@@ -1373,7 +1375,7 @@ function printPR(p){
   w.document.close();
 }
 
-function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
+function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit}){
   const [rej,setRej]=useState(false), [can,setCan]=useState(false), [note,setNote]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
   const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setCan(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const cancellable=isLeadRole(role)&&["submitted","approved","ordered"].includes(p.status);
@@ -1411,6 +1413,7 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
     e("div",{style:{marginTop:14}},e(ErrBox,{text:err})),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
       e("button",{onClick:()=>printPR(p),style:BS},t("print")),
+      p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{id:"pr-resubmit",onClick:onResubmit,style:BP},t("pr_resubmit")),
       cancellable&&!rej&&(can
         ? [e("button",{key:"b",id:"pr-cancel-back",disabled:busy,onClick:()=>{setCan(false);setNote("");},style:BS},t("pr_cancel_back")),
            e("button",{key:"g",id:"pr-cancel-go",disabled:busy||!note.trim(),onClick:()=>act("cancel-pr",{note},"toast_pr_cancelled"),style:{...BP,background:"#4B5563"}},t("pr_cancel_go"))]
@@ -1439,8 +1442,9 @@ function PREditor({p0,stock,onSave,onClose,busy,err}){
   const total=lines.reduce((s,l)=>s+lt(l),0);
   const cols="30px minmax(170px,2fr) minmax(150px,1.5fr) minmax(150px,1.4fr) 80px 110px 110px 36px";
   const hd={minWidth:0,overflowWrap:"anywhere"};
-  const out=()=>({id:p0.id||null,notes,lines:lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))});
-  return e(Modal,{title:p0.id?t("edit")+": "+p0.id:t("new_pr_title"),onClose,w:1040},
+  const out=()=>({id:p0.id||null,copyOf:p0.copyOf||undefined,notes,lines:lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))});
+  return e(Modal,{title:p0.id?t("edit")+": "+p0.id:p0.copyOf?t("pr_resubmit_title",{id:p0.copyOf}):t("new_pr_title"),onClose,w:1040},
+    p0.copyOf&&e("div",{id:"pr-resubmit-hint",style:{background:"#1E293B66",border:"1px solid #64748B66",borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:"0.85rem",color:"#CBD5E1"}},"↻ "+t("pr_resubmit_hint",{id:p0.copyOf})),
     e("div",{style:{overflowX:"auto",border:"1px solid #332C2B",borderRadius:10}},e("div",{style:{minWidth:900}},
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:8,padding:"9px 10px",...HEAD,background:"#7A101633",color:"#F3C5C7"}},
         ["#",t("l_item")+" *",t("l_link"),t("l_stock"),t("l_qty")+" *",t("l_unit"),t("l_total"),""].map((h,i)=>e("span",{key:i,style:hd},h))),
@@ -1693,7 +1697,8 @@ function App(){
       catch(x){ setAErr(x.message); } finally{ setABusy(false); } }}),
     stockDel&&e(Confirm,{text:t("confirm_delete_item",{n:stockDel.name}),busy:aBusy,onClose:()=>setStockDel(null),onYes:async()=>{
       setABusy(true); try{ setStock(await api("delete-stock-item",{id:stockDel.id})); setStockSel(null); toast(t("toast_item_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setStockDel(null); } }}),
-    selPR&&!prEd&&e(PRModal,{p:selPR,me,role,stock,onClose:()=>setPrSel(null),onAct:prAct,onEdit:()=>{setAErr("");setPrEd({item:selPR});},onDelete:()=>setPrDel(selPR.id)}),
+    selPR&&!prEd&&e(PRModal,{p:selPR,me,role,stock,onClose:()=>setPrSel(null),onAct:prAct,onEdit:()=>{setAErr("");setPrEd({item:selPR});},onDelete:()=>setPrDel(selPR.id),
+      onResubmit:()=>{ const src=selPR; setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); }}),
     prEd&&e(PREditor,{p0:prEd.item,stock,busy:aBusy,err:aErr,onClose:()=>setPrEd(null),onSave:savePR}),
     prDel&&e(Confirm,{text:t("confirm_delete_pr",{id:prDel}),busy:aBusy,onClose:()=>setPrDel(null),onYes:async()=>{
       setABusy(true); try{ setPrs(await api("delete-pr",{id:prDel})); setPrSel(null); toast(t("toast_pr_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setPrDel(null); } }}),

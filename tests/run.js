@@ -774,6 +774,19 @@ async function tests() {
   ok((await call("karim@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 403 && (await call("omar@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 404, "drafts aren't cancelled (their author just deletes them)");
   const crep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
   ok(crep.entries.some(x => x.area === "purchases" && x.action === "cancelled" && x.ref === cpr && /Approved by mistake/.test(x.en) && x.go && x.go.id === cpr) && crep.summary.prsCancelled >= 3, "cancellations are in the Weekly report (clickable) and counted");
+  // ── Edit & resubmit a cancelled request: a new request starting from its items ──
+  ok((await call("mona@dar.test", "save-pr", { pr: { copyOf: cpr, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 403, "(non-IT can't)");
+  ok((await call("karim@dar.test", "save-pr", { pr: { copyOf: prId, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 400, "only a cancelled request can be re-submitted this way");
+  r = await call("karim@dar.test", "save-pr", { pr: { copyOf: cpr, notes: "Cheaper model", lines: [{ name: "Cancel me", qty: 2, price: 35 }] } });
+  const npr = r.body.id, nprRow = r.body.prs.find(p => p.id === npr);
+  ok(r.status === 200 && npr !== cpr && nprRow.status === "draft" && nprRow.total === 70 && nprRow.createdBy === PP["karim@dar.test"].id, "the technician re-submits with edited items: a new draft with a new number");
+  ok(nprRow.notes.includes(cpr) && nprRow.notes.includes("Cheaper model"), "the new request's notes say which cancelled request it replaces");
+  ok(r.body.prs.find(p => p.id === cpr).status === "cancelled", "the cancelled request stays cancelled, unchanged");
+  ok((await call("karim@dar.test", "submit-pr", { id: npr })).status === 200, "…and it can be submitted for approval as usual");
+  r = await call("omar@dar.test", "save-pr", { pr: { copyOf: cpr2, notes: "", lines: [{ name: "Ordered then cancelled", qty: 1, price: 12 }] } });
+  ok(r.status === 200 && (await call("omar@dar.test", "order-pr", { id: r.body.id })).body.find(p => p.id === r.body.id).status === "ordered", "an IT manager re-submits a cancelled request and orders it directly (no approval)");
+  const rrep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
+  ok(rrep.entries.some(x => x.ref === cpr && new RegExp("re-submitted as " + npr).test(x.en)) && rrep.entries.some(x => x.ref === npr && new RegExp("created from cancelled " + cpr).test(x.en)), "the Weekly report links the two requests both ways");
   ok((await call("karim@dar.test", "bootstrap")).body.prStatuses.cancelled.n.ar === "ملغى", "\"Cancelled\" has an English and Arabic name");
   await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
   const after1000 = (await call("karim@dar.test", "list-prs")).body.map(p => p.id);

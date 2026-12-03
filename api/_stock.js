@@ -231,7 +231,17 @@ async function handle(action, { body, viewer, role, me }) {
     const p = body.pr || {};
     const cl = await cleanLines(p.lines);
     if (cl.error) return bad(cl.error);
-    const notes = str(p.notes, 1000).trim() || null;
+    let notes = str(p.notes, 1000).trim() || null;
+    // "Edit & resubmit" on a cancelled request: a NEW request starting from its items. The cancelled one stays as it was.
+    let from = null;
+    if (!p.id && p.copyOf) {
+      from = await getPR(p.copyOf);
+      if (!from || hiddenDraft(from, viewer.id)) return bad("Purchase request not found.", 404);
+      if (from.status !== "cancelled") return bad("Only a cancelled request can be re-submitted as a new one.");
+      if (!isLead(role) && ![from.created_by, from.submitted_by].includes(viewer.id)) return bad("Only the person who made it, the IT manager or an admin can re-submit it.", 403);
+      const tag = `↻ Re-submission of cancelled ${from.id} / إعادة تقديم للطلب الملغى ${from.id}`;
+      if (!(notes || "").includes(from.id)) notes = str(tag + (notes ? "\n" + notes : ""), 1000);
+    }
     let id;
     if (p.id) {
       const pr = await getPR(p.id);
@@ -246,7 +256,8 @@ async function handle(action, { body, viewer, role, me }) {
       check(await supabase.from("purchase_requests").insert({ id, notes, status: "draft", created_by: viewer.id }));
     }
     check(await supabase.from("purchase_request_lines").insert(cl.lines.map(l => ({ ...l, pr_id: id }))));
-    await prLog(viewer, p.id ? "edited" : "added", id, p.id ? "edited" : "created", p.id ? "عُدّل" : "أُنشئ");
+    await prLog(viewer, p.id ? "edited" : "added", id, p.id ? "edited" : from ? `created from cancelled ${from.id}` : "created", p.id ? "عُدّل" : from ? `أُنشئ من الطلب الملغى ${from.id}` : "أُنشئ");
+    if (from) await prLog(viewer, "resubmitted", from.id, `re-submitted as ${id}`, `أُعيد تقديمه بالرقم ${id}`);
     return { body: { id, prs: await listPRs(viewer.id) } };
   }
 
