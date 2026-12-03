@@ -383,7 +383,7 @@ module.exports = async function handler(req, res) {
       const summary = {
         ticketsOpened: count("tickets", ["created"]), ticketsResolved: count("tickets", ["resolved"]), ticketsClosed: count("tickets", ["closed"]),
         ticketsEscalated: count("tickets", ["escalated"]), approvalsDecided: count("tickets", ["approved", "rejected"]),
-        prsSubmitted: count("purchases", ["submitted"]), prsApproved: count("purchases", ["approved"]), prsReceived: count("purchases", ["received"]),
+        prsSubmitted: count("purchases", ["submitted"]), prsApproved: count("purchases", ["approved"]), prsReceived: count("purchases", ["received"]), prsCancelled: count("purchases", ["cancelled"]),
         stockIn: sumMv(1), stockOut: sumMv(-1), stockItemsAdded: count("stock", ["added"]),
         devicesAdded: count("assets", ["added"]), devicesHandedOver: count("assets", ["handed-over"]), devicesReturned: count("assets", ["returned"]), devicesRetired: count("assets", ["retired", "deleted"]),
         peopleAdded: count("users", ["added"]), settingsChanged: count("settings"),

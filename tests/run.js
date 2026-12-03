@@ -748,6 +748,33 @@ async function tests() {
   ok(r.body.id === "PR-999", "request #999 is PR-999");
   r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "B", qty: 1, price: 1 }] } });
   ok(r.body.id === "PR-1000", "request #1000 is PR-1000 (4 digits, nothing cut off)");
+
+  // ── Cancelling a purchase request (IT manager / admin, before it's received) ──
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Cancel me", qty: 3, price: 40 }] } });
+  const cpr = r.body.id;
+  await call("karim@dar.test", "submit-pr", { id: cpr });
+  await call("hany@dar.test", "decide-pr", { id: cpr, approve: true });
+  ok((await call("karim@dar.test", "cancel-pr", { id: cpr, note: "x" })).status === 403, "a technician can't cancel a request");
+  ok((await call("omar@dar.test", "cancel-pr", { id: cpr, note: "  " })).status === 400, "cancelling needs a reason");
+  n0 = mails.length;
+  r = await call("omar@dar.test", "cancel-pr", { id: cpr, note: "Approved by mistake" });
+  const cx = r.status === 200 && r.body.find(p => p.id === cpr);
+  ok(cx && cx.status === "cancelled" && cx.cancelNote === "Approved by mistake" && cx.cancelledBy === PP["omar@dar.test"].id && cx.decidedBy === PP["hany@dar.test"].id, "an IT manager cancels an approved request; who, when and why are kept (and who approved it)");
+  ok(mails.slice(n0).some(m => m.to === "karim@dar.test" && /cancelled/.test(m.subject) && m.text.includes("Approved by mistake")), "the person who submitted it is emailed the reason");
+  ok((await call("omar@dar.test", "cancel-pr", { id: cpr, note: "again" })).status === 400 && (await call("karim@dar.test", "receive-pr", { id: cpr })).status === 400
+    && (await call("karim@dar.test", "order-pr", { id: cpr })).status === 400 && (await call("karim@dar.test", "delete-pr", { id: cpr })).status === 400, "a cancelled request can't be cancelled again, ordered, received or deleted");
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Ordered then cancelled", qty: 1, price: 10 }] } });
+  const cpr2 = r.body.id; await call("karim@dar.test", "submit-pr", { id: cpr2 }); await call("omar@dar.test", "decide-pr", { id: cpr2, approve: true }); await call("karim@dar.test", "order-pr", { id: cpr2 });
+  ok((await call("hany@dar.test", "cancel-pr", { id: cpr2, note: "Supplier out of stock" })).status === 200, "an admin can cancel an ordered request");
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Waiting then cancelled", qty: 1, price: 10 }] } });
+  const cpr3 = r.body.id; await call("karim@dar.test", "submit-pr", { id: cpr3 });
+  ok((await call("omar@dar.test", "cancel-pr", { id: cpr3, note: "Not needed any more" })).status === 200, "a request waiting for approval can be cancelled");
+  ok((await call("omar@dar.test", "cancel-pr", { id: prId, note: "x" })).status === 400, "a received request can't be cancelled (it's already in stock)");
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Draft", qty: 1, price: 1 }] } });
+  ok((await call("karim@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 403 && (await call("omar@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 404, "drafts aren't cancelled (their author just deletes them)");
+  const crep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
+  ok(crep.entries.some(x => x.area === "purchases" && x.action === "cancelled" && x.ref === cpr && /Approved by mistake/.test(x.en) && x.go && x.go.id === cpr) && crep.summary.prsCancelled >= 3, "cancellations are in the Weekly report (clickable) and counted");
+  ok((await call("karim@dar.test", "bootstrap")).body.prStatuses.cancelled.n.ar === "ملغى", "\"Cancelled\" has an English and Arabic name");
   await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
   const after1000 = (await call("karim@dar.test", "list-prs")).body.map(p => p.id);
   ok(after1000.includes("PR-999") && after1000.includes("PR-1000"), "running schema.sql again leaves PR-999 and PR-1000 alone");

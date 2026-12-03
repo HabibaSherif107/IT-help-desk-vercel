@@ -56,6 +56,7 @@ async function listPRs(viewerId) {
     return { id: p.id, status: p.status, notes: p.notes || "", createdBy: p.created_by, created: ms(p.created_at),
       submittedBy: p.submitted_by, submitted: ms(p.submitted_at), decidedBy: p.decided_by, decided: ms(p.decided_at),
       decisionNote: p.decision_note || "", ordered: ms(p.ordered_at), receivedBy: p.received_by, received: ms(p.received_at),
+      cancelledBy: p.cancelled_by || null, cancelled: ms(p.cancelled_at), cancelNote: p.cancel_note || "",
       lines: ls, total: Math.round(ls.reduce((s, l) => s + l.total, 0) * 100) / 100 };
   });
 }
@@ -107,6 +108,7 @@ async function emailPR(kind, pr, to, extra = {}) {
     submitted: ["طلب شراء بحاجة لموافقتك", "Purchase request needs your approval", `أرسل ${extra.by} طلب الشراء التالي ويحتاج موافقتك. افتح مكتب الدعم ← طلبات الشراء.`, `${extra.by} submitted this purchase request for your approval. Open the Help Desk → Purchase Requests.`],
     approved: ["تمت الموافقة على طلب الشراء", "Purchase request approved", `وافق ${extra.by} على طلب الشراء.`, `${extra.by} approved the purchase request.`],
     rejected: ["تم رفض طلب الشراء", "Purchase request rejected", `رفض ${extra.by} طلب الشراء.${extra.note ? "\nالسبب: " + extra.note : ""}`, `${extra.by} rejected the purchase request.${extra.note ? "\nReason: " + extra.note : ""}`],
+    cancelled: ["تم إلغاء طلب الشراء", "Purchase request cancelled", `ألغى ${extra.by} طلب الشراء.${extra.note ? "\nالسبب: " + extra.note : ""}`, `${extra.by} cancelled the purchase request.${extra.note ? "\nReason: " + extra.note : ""}`],
   }[kind];
   const body = `${T[2]}\n\n${prBody(pr, lines, "ar")}` + SEP + `${T[3]}\n\n${prBody(pr, lines, "en")}`;
   const recipients = [...new Set((Array.isArray(to) ? to : [to]).filter(Boolean).map(x => x.toLowerCase()))];
@@ -119,7 +121,7 @@ async function emailPR(kind, pr, to, extra = {}) {
 // Returns null when the action isn't a stock / purchase-request action.
 async function handle(action, { body, viewer, role, me }) {
   const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "add-serials", "remove-serial", "delete-stock-item",
-    "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr"];
+    "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
   if (!ACTIONS.includes(action)) return null;
   if (!isIT(role)) return bad("Only the IT team can use stock and purchase requests.", 403);
 
@@ -276,6 +278,23 @@ async function handle(action, { body, viewer, role, me }) {
     const users = await IT.loadUsers();
     const to = [pr.submitted_by, pr.created_by].map(id => (users.find(u => u.id === id) || {}).email);
     await emailPR(approve ? "approved" : "rejected", pr, to, { by: me.name, note });
+    return { body: await listPRs(viewer.id) };
+  }
+
+  // An IT manager / admin can cancel a request that is no longer needed or was approved by mistake —
+  // any time before it's received (receiving puts the items in stock). The request keeps its number and history.
+  if (action === "cancel-pr") {
+    if (!isLead(role)) return bad("Only the IT manager or an admin can cancel purchase requests.", 403);
+    if (!["submitted", "approved", "ordered"].includes(pr.status))
+      return bad(pr.status === "received" ? "This request was already received into stock, so it can't be cancelled." : pr.status === "cancelled" ? "This request is already cancelled." : "Only submitted, approved or ordered requests can be cancelled (drafts and rejected requests can simply be deleted).");
+    const note = str(body.note, 500).trim();
+    if (!note) return bad("Give a reason for cancelling.");
+    const r = await supabase.from("purchase_requests").update({ status: "cancelled", cancelled_by: viewer.id, cancelled_at: nowIso(), cancel_note: note, updated_at: nowIso() }).eq("id", pr.id);
+    if (r.error) return bad("Cancelling needs the latest database update: run schema.sql (section 31) in Supabase, then try again.", 503);
+    await prLog(viewer, "cancelled", pr.id, `cancelled (${note})`, `أُلغي (${note})`);
+    const users = await IT.loadUsers();
+    const to = [pr.submitted_by, pr.created_by].filter(id => id && id !== viewer.id).map(id => (users.find(u => u.id === id) || {}).email);
+    await emailPR("cancelled", pr, to, { by: me.name, note });
     return { body: await listPRs(viewer.id) };
   }
 

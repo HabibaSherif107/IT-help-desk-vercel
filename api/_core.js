@@ -89,6 +89,7 @@ const PR_STATUSES = {
   draft: { n: B("Draft", "مسودة"), c: "#94A3B8" }, submitted: { n: B("Waiting approval", "بانتظار الموافقة"), c: "#A78BFA" },
   approved: { n: B("Approved", "تمت الموافقة"), c: "#34D399" }, rejected: { n: B("Rejected", "مرفوض"), c: "#EF4444" },
   ordered: { n: B("Ordered", "تم الطلب"), c: "#38BDF8" }, received: { n: B("Received", "تم الاستلام"), c: "#64748B" },
+  cancelled: { n: B("Cancelled", "ملغى"), c: "#9CA3AF" },
 };
 
 const dateStr = v => (v ? (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10)) : null);

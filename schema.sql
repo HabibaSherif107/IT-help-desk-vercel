@@ -229,7 +229,7 @@ create table if not exists stock_movements (       -- every change to a quantity
 );
 create table if not exists purchase_requests (
   id            text primary key,                  -- e.g. PR-1126 (month + year), PR-1126-2 …
-  status        text not null default 'draft' check (status in ('draft','submitted','approved','rejected','ordered','received')),
+  status        text not null default 'draft' check (status in ('draft','submitted','approved','rejected','ordered','received','cancelled')),
   notes         text,
   created_by    uuid references users(id),
   created_at    timestamptz not null default now(),
@@ -451,3 +451,14 @@ insert into stock_serials (item_id, serial)
      and not exists (select 1 from stock_serials x where x.item_id = s.id and lower(x.serial) = lower(trim(s.serial)))
 on conflict do nothing;
 update stock_items set serial = null where serial is not null;
+
+-- ════════════════════════════════════════════════════════════
+-- 31. Cancelling a purchase request (upgrade-safe). An IT manager / admin can cancel a request
+--     that is submitted, approved or ordered (not yet received), with a reason. It keeps its number.
+-- ════════════════════════════════════════════════════════════
+alter table purchase_requests drop constraint if exists purchase_requests_status_check;
+alter table purchase_requests add constraint purchase_requests_status_check
+  check (status in ('draft','submitted','approved','rejected','ordered','received','cancelled'));
+alter table purchase_requests add column if not exists cancelled_by uuid references users(id);
+alter table purchase_requests add column if not exists cancelled_at timestamptz;
+alter table purchase_requests add column if not exists cancel_note  text;

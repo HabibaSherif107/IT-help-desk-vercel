@@ -320,6 +320,10 @@ const S = {
   pr_wait_note:["Waiting for the IT manager's approval. They were emailed.","بانتظار موافقة مدير التقنية، وتم إرسال بريد له."],
   print:["🖨 Print","🖨 طباعة"], signature:["Signature","التوقيع"], decision_note:["Note","ملاحظة"],
   toast_pr_saved:["Saved as draft","تم الحفظ كمسودة"], toast_pr_submitted:["Sent for approval","تم الإرسال للموافقة"], toast_pr_approved:["Approved","تمت الموافقة"],
+  pr_cancel:["⊘ Cancel request","⊘ إلغاء الطلب"], pr_cancel_go:["⊘ Cancel this request","⊘ إلغاء هذا الطلب"], pr_cancel_back:["Don't cancel","تراجع"],
+  pr_cancel_reason:["Why is it cancelled? *","سبب الإلغاء *"], pr_cancelled_by:["Cancelled by","ألغاه"], pr_cancel_note:["Reason for cancelling","سبب الإلغاء"],
+  pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
+  toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"], rs_cancelled:["Cancelled","أُلغيت"],
   toast_pr_rejected:["Rejected","تم الرفض"], toast_pr_ordered:["Marked as ordered","تم تسجيله كمطلوب"], toast_pr_received:["Received — stock updated","تم الاستلام وتحديث المخزون"],
   toast_pr_deleted:["Request deleted","تم حذف الطلب"], confirm_delete_pr:["Delete purchase request {id}?","حذف طلب الشراء {id}؟"], lines_n:["{n} items","{n} أصناف"],
 };
@@ -1370,8 +1374,9 @@ function printPR(p){
 }
 
 function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
-  const [rej,setRej]=useState(false), [note,setNote]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
-  const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const [rej,setRej]=useState(false), [can,setCan]=useState(false), [note,setNote]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setCan(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const cancellable=isLeadRole(role)&&["submitted","approved","ordered"].includes(p.status);
   const lead=isLeadRole(role), selfSubmitted=p.submittedBy===me&&role!=="admin";
   const cols="34px minmax(150px,2fr) minmax(90px,1fr) 70px minmax(100px,1fr) minmax(110px,1fr)";
   const cell={minWidth:0,overflowWrap:"anywhere"}, num={...cell,textAlign:"end",fontVariantNumeric:"tabular-nums"};
@@ -1393,27 +1398,35 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct}){
     e("div",{style:{display:"flex",gap:12,marginTop:16,flexWrap:"wrap"}},
       box(t("submitted_by"),p.submittedBy,p.submitted),
       p.status==="rejected"?box(t("pr_rejected_by"),p.decidedBy,p.decided,"#FCA5A5"):box(t("pr_approved_by"),p.decidedBy,p.decided),
-      p.received?box(t("received_by"),p.receivedBy,p.received):p.ordered?box(t("ordered_on"),null,p.ordered):null),
+      p.received?box(t("received_by"),p.receivedBy,p.received):p.ordered?box(t("ordered_on"),null,p.ordered):null,
+      p.status==="cancelled"&&box(t("pr_cancelled_by"),p.cancelledBy,p.cancelled,"#D1D5DB")),
+    p.status==="cancelled"&&p.cancelNote&&e("div",{id:"pr-cancel-note",style:{marginTop:10,fontSize:"0.85rem",color:"#D1D5DB"}},t("pr_cancel_note")+": ",U(p.cancelNote)),
     p.decisionNote&&e("div",{style:{marginTop:10,fontSize:"0.85rem",color:p.status==="rejected"?"#FCA5A5":"#C9C6C4"}},t("decision_note")+": "+p.decisionNote),
     p.status==="submitted"&&!lead&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#A78BFA"}},t("pr_wait_note")),
     p.status==="submitted"&&lead&&selfSubmitted&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#F59E0B"}},t("pr_self_note")),
     ["approved","ordered"].includes(p.status)&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#8A8583"}},t("pr_receive_hint")),
+    can&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-can"},t("pr_cancel_reason")),e("textarea",{id:"pr-can",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}}),
+      e("div",{style:{fontSize:"0.78rem",color:"#8A8583",marginTop:6}},t("pr_cancel_hint"))),
     rej&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-rej"},t("pr_reject_reason")),e("textarea",{id:"pr-rej",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
     e("div",{style:{marginTop:14}},e(ErrBox,{text:err})),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
       e("button",{onClick:()=>printPR(p),style:BS},t("print")),
+      cancellable&&!rej&&(can
+        ? [e("button",{key:"b",id:"pr-cancel-back",disabled:busy,onClick:()=>{setCan(false);setNote("");},style:BS},t("pr_cancel_back")),
+           e("button",{key:"g",id:"pr-cancel-go",disabled:busy||!note.trim(),onClick:()=>act("cancel-pr",{note},"toast_pr_cancelled"),style:{...BP,background:"#4B5563"}},t("pr_cancel_go"))]
+        : e("button",{id:"pr-cancel",disabled:busy,onClick:()=>{setCan(true);setNote("");},style:{...BS,color:"#D1D5DB"}},t("pr_cancel"))),
       prCanEdit(p,me,role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
       prCanEdit(p,me,role)&&e("button",{onClick:onEdit,style:BS},t("edit")),
       /* IT managers / admins skip approval: Draft → Ordered → Received */
       prCanEdit(p,me,role)&&(isLeadRole(role)
         ? e("button",{id:"pr-order-direct",disabled:busy,onClick:()=>act("order-pr",null,"toast_pr_ordered"),style:BP},t("pr_order_direct"))
         : e("button",{id:"pr-submit",disabled:busy,onClick:()=>act("submit-pr",null,"toast_pr_submitted"),style:BP},t("pr_submit"))),
-      p.status==="submitted"&&lead&&!selfSubmitted&&(rej
+      !can&&p.status==="submitted"&&lead&&!selfSubmitted&&(rej
         ? e("button",{id:"pr-reject-go",disabled:busy||!note.trim(),onClick:()=>act("decide-pr",{approve:false,note},"toast_pr_rejected"),style:{...BP,background:"#7F1D1D"}},t("pr_reject"))
         : e("button",{id:"pr-reject",onClick:()=>setRej(true),style:{...BS,color:"#FCA5A5"}},t("pr_reject"))),
-      p.status==="submitted"&&lead&&!selfSubmitted&&!rej&&e("button",{id:"pr-approve",disabled:busy,onClick:()=>act("decide-pr",{approve:true},"toast_pr_approved"),style:{...BP,background:"#047857"}},t("pr_approve")),
-      p.status==="approved"&&e("button",{id:"pr-order",disabled:busy,onClick:()=>act("order-pr",null,"toast_pr_ordered"),style:BS},t("pr_ordered")),
-      ["approved","ordered"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>act("receive-pr",null,"toast_pr_received"),style:BP},t("pr_receive"))));
+      !can&&p.status==="submitted"&&lead&&!selfSubmitted&&!rej&&e("button",{id:"pr-approve",disabled:busy,onClick:()=>act("decide-pr",{approve:true},"toast_pr_approved"),style:{...BP,background:"#047857"}},t("pr_approve")),
+      !can&&p.status==="approved"&&e("button",{id:"pr-order",disabled:busy,onClick:()=>act("order-pr",null,"toast_pr_ordered"),style:BS},t("pr_ordered")),
+      !can&&["approved","ordered"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>act("receive-pr",null,"toast_pr_received"),style:BP},t("pr_receive"))));
 }
 
 let lineKey=0;
@@ -1469,7 +1482,7 @@ function WeeklyReport({toast,onGo}){
   const areaOf=k=>RAREAS.find(a=>a[0]===k)||["","•",k];
   const S2=(data&&data.summary)||{};
   const groups=[["tickets",[["rs_opened",S2.ticketsOpened],["rs_resolved",S2.ticketsResolved],["rs_escalated",S2.ticketsEscalated],["rs_appr",S2.approvalsDecided]]],
-    ["purchases",[["rs_submitted",S2.prsSubmitted],["rs_approved",S2.prsApproved],["rs_received",S2.prsReceived]]],
+    ["purchases",[["rs_submitted",S2.prsSubmitted],["rs_approved",S2.prsApproved],["rs_received",S2.prsReceived],["rs_cancelled",S2.prsCancelled]]],
     ["stock",[["rs_in",S2.stockIn],["rs_out",S2.stockOut],["rs_items_added",S2.stockItemsAdded]]],
     ["assets",[["rs_dev_added",S2.devicesAdded],["rs_handed",S2.devicesHandedOver],["rs_returned",S2.devicesReturned],["rs_retired",S2.devicesRetired]]],
     ["users",[["rs_people",S2.peopleAdded]]],["settings",[["rs_settings",S2.settingsChanged]]]];
