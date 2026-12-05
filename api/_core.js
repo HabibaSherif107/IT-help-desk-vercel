@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS = {
 const SPEC_TYPES = ["laptop", "pc"];
 const ASSET_TYPES = {
   laptop: B("Laptop", "لابتوب"), desktop: B("Desktop", "كمبيوتر مكتبي"), pc: B("PC", "كمبيوتر شخصي (PC)"), monitor: B("Monitor", "شاشة"),
-  printer: B("Printer / Scanner", "طابعة / ماسح ضوئي"), mobile: B("Mobile phone", "هاتف محمول"),
+  printer: B("Printer / Scanner", "طابعة / ماسح ضوئي"), mobile: B("Mobile phone", "هاتف محمول"), handheld: B("Handheld", "جهاز محمول باليد"),
   network: B("Network device", "جهاز شبكة"), accessory: B("Accessory", "ملحق"), other: B("Other", "أخرى"),
 };
 // Company sectors (fixed list) a person belongs to.
@@ -96,18 +96,27 @@ const dateStr = v => (v ? (v instanceof Date ? v.toISOString().slice(0, 10) : St
 function shapeAsset(a) {
   const hasWarranty = !!a.has_warranty;
   return { id: a.id, type: a.type, model: a.model || "", serial: a.serial || "", owner: a.owner_id || null,
-    location: a.location || "", received: a.owner_id ? dateStr(a.received_on) : null, empPriority: a.owner_id ? (a.emp_priority || "") : "",
+    location: a.location || "", received: a.owner_id || a.holder_name ? dateStr(a.received_on) : null, empPriority: a.owner_id ? (a.emp_priority || "") : "",
     status: a.status, purchased: dateStr(a.purchased_on), hasWarranty, warranty: hasWarranty ? dateStr(a.warranty_end) : null, notes: a.notes || "",
-    specs: SPEC_TYPES.includes(a.type) ? cleanSpecs(a.specs) : null };
+    specs: SPEC_TYPES.includes(a.type) || a.specs ? cleanSpecs(a.specs, "all") : null,
+    // Handhelds are held by people who aren't system users: their full name, typed in English and Arabic.
+    holder: a.holder_name || a.holder_name_ar ? { en: a.holder_name || "", ar: a.holder_name_ar || "" } : null };
 }
+// A "Handheld" device type: the built-in one, or one an admin added in Lists (id or English name says "handheld").
+const isHandheldType = (settings, type) => !!type && (/^hand_?held/.test(type) || /hand\s*-?\s*held/i.test((listLabel(settings, "assetTypes", type) || {}).en || ""));
+// Which Specs section a device type gets: "pc" (laptop / PC), "handheld", or none.
+const specKind = (settings, type) => SPEC_TYPES.includes(type) ? "pc" : isHandheldType(settings, type) ? "handheld" : null;
 // Laptop specs: processor, RAM, storage, Windows 11 compatibility, expected lifetime, recommendation.
+// Handheld specs: processor, RAM, storage, battery, current Android version, upgradeable to, expected lifetime, recommendation.
 const SPEC_KEYS = { cpu: 120, ram: 60, storage: 80, lifetime: 80 };
+const HANDHELD_KEYS = { battery: 80, androidNow: 40, androidUp: 40 };
 const SPEC_RECS = ["keep", "replace_1y", "retire"];   // Keep (upgrade SSD/RAM if needed) · Replace within 1 year · Retire immediately
-function cleanSpecs(v) {
+function cleanSpecs(v, kind) {
   const o = v && typeof v === "object" ? v : {};
   const out = {};
-  for (const k in SPEC_KEYS) out[k] = String(o[k] == null ? "" : o[k]).slice(0, SPEC_KEYS[k]).trim();
-  out.win11 = ["yes", "no"].includes(o.win11) ? o.win11 : "";
+  const keys = kind === "handheld" ? { ...SPEC_KEYS, ...HANDHELD_KEYS } : kind === "all" ? { ...SPEC_KEYS, ...HANDHELD_KEYS } : SPEC_KEYS;
+  for (const k in keys) out[k] = String(o[k] == null ? "" : o[k]).slice(0, keys[k]).trim();
+  if (kind !== "handheld") out.win11 = ["yes", "no"].includes(o.win11) ? o.win11 : "";
   out.recommendation = SPEC_RECS.includes(o.recommendation) ? o.recommendation : "";
   return out;
 }
@@ -364,6 +373,6 @@ async function notify(kind, t, ctx, toList, extra = {}, logKind) {
 
 module.exports = {
   supabase, logActivity, SUPPORT_EMAIL, IT_ROLES, STATUSES, OPEN_STATES, PRIOS, DEFAULT_SETTINGS, isOpenStatus, customStatuses,
-  itRoleOf, isIT, isLead, pickEscalationTarget, pickEmployeeEscalationTarget, ASSET_TYPES, ASSET_STATUSES, ASSET_LOCATIONS, COMPANY_SECTORS, shapeAsset, cleanSpecs, SPEC_TYPES, DEFAULT_LISTS, LIST_KEYS, LIST_USAGE, inList, listLabel, dateStr, STOCK_CATEGORIES, STOCK_STATUSES, PR_STATUSES, str, bi, isColor, check, SetupRequired,
+  itRoleOf, isIT, isLead, pickEscalationTarget, pickEmployeeEscalationTarget, ASSET_TYPES, ASSET_STATUSES, ASSET_LOCATIONS, COMPANY_SECTORS, shapeAsset, cleanSpecs, SPEC_TYPES, isHandheldType, specKind, DEFAULT_LISTS, LIST_KEYS, LIST_USAGE, inList, listLabel, dateStr, STOCK_CATEGORIES, STOCK_STATUSES, PR_STATUSES, str, bi, isColor, check, SetupRequired,
   loadUsers, loadSettings, loadConfig, shapeTicket, notify, buildEmail,
 };

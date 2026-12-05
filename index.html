@@ -189,6 +189,19 @@ const S = {
   sp_ram:["RAM","الذاكرة (RAM)"], sp_ram_ph:["e.g. 8 GB","مثال: 8 جيجابايت"], sp_storage:["Storage","التخزين"], sp_storage_ph:["e.g. 256 GB SSD","مثال: 256 جيجابايت SSD"],
   sp_win11:["Windows 11 compatibility","التوافق مع ويندوز 11"], sp_win11_yes:["Compatible","متوافق"], sp_win11_no:["Not compatible","غير متوافق"], sp_win11_unk:["Not checked yet","لم يُفحص بعد"],
   sp_life:["Expected lifetime","العمر المتوقع"], sp_life_ph:["e.g. 2 more years / until 2028","مثال: سنتان إضافيتان / حتى 2028"],
+  sp_battery:["Battery","البطارية"], sp_battery_ph:["e.g. 4000 mAh, holds a full shift","مثال: 4000 مللي أمبير، تكفي وردية كاملة"],
+  sp_android_now:["Current Android version","إصدار أندرويد الحالي"], sp_android_now_ph:["e.g. Android 11","مثال: Android 11"],
+  sp_android_up:["Upgradeable to","قابل للترقية إلى"], sp_android_up_ph:["e.g. Android 13, or “No further upgrades”","مثال: Android 13، أو «لا توجد ترقيات أخرى»"],
+  hh_name_en:["Assigned to — full name in English","مُسلّم إلى — الاسم الكامل بالإنجليزية"], hh_name_en_ph:["e.g. Ahmed Mohamed Hany","مثال: Ahmed Mohamed Hany"],
+  hh_name_ar:["Assigned to — full name in Arabic","مُسلّم إلى — الاسم الكامل بالعربية"], hh_name_ar_ph:["e.g. أحمد محمد هاني","مثال: أحمد محمد هاني"],
+  hh_name_hint:["Handheld users don't need a system account or email: type at least 3 names, in English and in Arabic. Leave both empty if it's in IT stock.","مستخدمو الأجهزة المحمولة باليد لا يحتاجون حسابًا في النظام أو بريدًا إلكترونيًا: اكتب 3 أسماء على الأقل بالإنجليزية وبالعربية. اترك الحقلين فارغين إن كان الجهاز في مخزن التقنية."],
+  hh_err_both:["Enter the holder's name in both English and Arabic.","اكتب اسم المُسلَّم إليه بالإنجليزية وبالعربية."],
+  hh_err_three:["Enter at least 3 names (e.g. Ahmed Mohamed Hany) in English and in Arabic.","اكتب 3 أسماء على الأقل (مثل: أحمد محمد هاني) بالإنجليزية وبالعربية."],
+  hh_err_en:["The English name must be written in English letters.","يجب كتابة الاسم الإنجليزي بحروف إنجليزية."],
+  hh_err_ar:["The Arabic name must be written in Arabic letters.","يجب كتابة الاسم العربي بحروف عربية."],
+  hh_received_need:["Type the holder's name first.","اكتب اسم المُسلَّم إليه أولًا."],
+  hh_alloc_hint:["To hand over a handheld, edit it and type the new holder's name.","لتسليم جهاز محمول باليد، عدّله واكتب اسم المُستلم الجديد."],
+  kpi_filter_hint:["Click to show only these devices; click again to show all.","اضغط لعرض هذه الأجهزة فقط، واضغط مرة أخرى لعرض الكل."],
   sp_rec:["Recommendation","التوصية"], sp_rec_none:["— Not decided yet —","— لم يُحدد بعد —"],
   sp_rec_keep:["Keep and upgrade SSD/RAM if needed","الإبقاء عليه وترقية SSD/الذاكرة عند الحاجة"], sp_rec_replace_1y:["Replace within 1 year","الاستبدال خلال سنة"], sp_rec_retire:["Retire immediately","إخراجه من الخدمة فورًا"],
   a_loc:["Location","الموقع"], a_loc_none:["— Choose location —","— اختر الموقع —"], all_locations:["All locations","كل المواقع"],
@@ -748,7 +761,14 @@ function Approvals({me,role,tickets,onOpen,onChanged,toast}){
 
 /* ═════════ Knowledge base ═════════ */
 /* ═════════ Assets (device inventory) ═════════ */
-const hasSpecs = type => type==="laptop"||type==="pc";
+/* Handheld: the built-in type or one an admin added in Lists (its id or English name says "handheld"). */
+const isHandheld = type => !!type && (/^hand_?held/.test(type) || /hand\s*-?\s*held/i.test(((CFG.assetTypes||{})[type]||{}).en||""));
+const specKind = type => type==="laptop"||type==="pc" ? "pc" : isHandheld(type) ? "handheld" : null;
+const hasSpecs = type => !!specKind(type);
+/* Who has the device: a system user (owner) or, for handhelds, a typed name in English / Arabic. */
+const holderName = a => a.holder ? (AR() ? (a.holder.ar||a.holder.en) : (a.holder.en||a.holder.ar)) : "";
+const holderNameError = h => { const en=(h&&h.en||"").trim(), ar=(h&&h.ar||"").trim(), n=v=>v.split(/\s+/).filter(Boolean).length, arab=/[\u0600-\u06FF]/;
+  if(!en&&!ar) return ""; if(!en||!ar) return t("hh_err_both"); if(n(en)<3||n(ar)<3) return t("hh_err_three"); if(arab.test(en)) return t("hh_err_en"); if(!arab.test(ar)) return t("hh_err_ar"); return ""; };
 const SPEC_RECS = [["keep","#34D399"],["replace_1y","#F59E0B"],["retire","#EF4444"]];
 function RecPill({r}){ const x=SPEC_RECS.find(([k])=>k===r); return x?e(Pill,{c:x[1]},t("sp_rec_"+r)):e("span",{style:{color:"#8A8583"}},"—"); }
 const warrantyText = a => !a.hasWarranty ? t("no_warranty") : (a.warranty||"—");
@@ -757,22 +777,30 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const [q,setQ]=useState(""), [ft,setFt]=useState(""), [fs,setFs]=useState(""), [fl,setFl]=useState(""), [fd,setFd]=useState(""), [fsec,setFsec]=useState(""), [fp,setFp]=useState("");
   const AF=[["purchased","a_purchased",a=>a.purchased],["received","a_received",a=>a.received],["warranty","a_warranty",a=>a.hasWarranty?a.warranty:""]];
   const [df,setDf]=useDateFilter(AF);
+  /* Clicking a card at the top filters the list: "live" = devices in service, "warranty" = warranty ends soon / expired. */
+  const [kpi,setKpi]=useState("");
   const today=todayStr(), soon=soonStr(), live=assets.filter(a=>a.status!=="retired");
+  const warnSoon=a=>a.status!=="retired"&&a.hasWarranty&&a.warranty&&a.warranty<soon;
   const ql=q.toLowerCase();
-  const rows=assets.filter(a=>dateOk(df,a,AF)&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)&&(!fp||a.empPriority===fp)&&(!fsec||(fsec==="__none"?!(a.owner&&(person(a.owner)||{}).sector):a.owner&&(person(a.owner)||{}).sector===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))&&(!q||[a.model,a.serial,L(CFG.assetTypes[a.type]),a.owner?pname(a.owner):"",...(a.specs?[a.specs.cpu,a.specs.ram,a.specs.storage]:[])].join(" ").toLowerCase().includes(ql)));
-  const tile=(l,v,tone)=>e("div",{key:l,style:{...card,padding:14}},e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},v),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},l));
+  const rows=assets.filter(a=>dateOk(df,a,AF)&&(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)&&(!fp||a.empPriority===fp)&&(!fsec||(fsec==="__none"?!(a.owner&&(person(a.owner)||{}).sector):a.owner&&(person(a.owner)||{}).sector===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))&&(!q||[a.model,a.serial,L(CFG.assetTypes[a.type]),a.owner?pname(a.owner):"",...(a.holder?[a.holder.en,a.holder.ar]:[]),...(a.specs?[a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow,a.specs.androidUp]:[])].join(" ").toLowerCase().includes(ql)));
+  /* Each card is a button: it applies its filter (status or warranty); clicking the active card again shows everything. */
+  const pick=(k,status)=>{ const on=kpi===k; setKpi(on?"":k); setFs(on?"":(status||"")); };
+  const tile=(k,status,l,v,tone)=>{ const on=kpi===k;
+    return e("button",{key:k,id:"kpi-"+k,className:"hov","aria-pressed":on,title:t("kpi_filter_hint"),onClick:()=>pick(k,status),
+      style:{...card,padding:14,textAlign:"start",color:"inherit",cursor:"pointer",width:"100%",outline:on?"2px solid #E11A22":"none",outlineOffset:-2}},
+      e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},v),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},l)); };
   /* Every column can shrink and wrap, so long values never run into the next column. */
   const cols="minmax(180px,2fr) minmax(130px,1.3fr) minmax(110px,1fr) minmax(110px,1fr) minmax(70px,.6fr)";
-  const warnN=live.filter(a=>a.hasWarranty&&a.warranty&&a.warranty<soon).length;
+  const warnN=live.filter(warnSoon).length;
   const cell={minWidth:0,overflowWrap:"anywhere"};
   return e("div",null,
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:12,marginBottom:16}},
-      tile(t("total_devices"),live.length),tile(t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile(t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
-      tile(t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile(t("warranty_kpi"),warnN,warnN?"#F59E0B":null)),
+      tile("live","",t("total_devices"),live.length),tile("in_use","in_use",t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
+      tile("repair","repair",t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null)),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
       e("input",{id:"as-search","aria-label":t("search_assets"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("search_assets"),style:{...IS,flex:"1 1 220px",maxWidth:340}}),
       e("select",{"aria-label":t("all_types"),value:ft,onChange:ev=>setFt(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
-      e("select",{"aria-label":t("all_statuses"),value:fs,onChange:ev=>setFs(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_statuses")),Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n)))),
+      e("select",{"aria-label":t("all_statuses"),value:fs,onChange:ev=>{setFs(ev.target.value);setKpi("");},style:{...IS,width:"auto"}},e("option",{value:""},t("all_statuses")),Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n)))),
       e("select",{id:"as-dept","aria-label":t("all_depts"),value:fd,onChange:ev=>setFd(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_depts")),Object.keys(CFG.depts).map(k=>e("option",{key:k,value:k},deptName(k))),e("option",{value:"__none"},t("no_dept_holder"))),
       e("select",{id:"as-sector","aria-label":t("all_sectors"),value:fsec,onChange:ev=>setFsec(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_sectors")),Object.keys(CFG.sectors||{}).map(k=>e("option",{key:k,value:k},L(CFG.sectors[k]))),e("option",{value:"__none"},t("no_sector_holder"))),
       e("select",{id:"as-prio","aria-label":t("all_emp_prio"),value:fp,onChange:ev=>setFp(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_emp_prio")),Object.keys(CFG.empPriorities||{}).map(k=>e("option",{key:k,value:k},L(CFG.empPriorities[k])))),
@@ -785,11 +813,13 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
       rows.map((a,i)=>{ const mine=tickets.filter(x=>x.asset===a.id), open=mine.filter(isOpen).length; const exp=a.hasWarranty&&a.warranty&&a.warranty<today;
         return e("button",{key:a.id,className:"hov",onClick:()=>onOpenAsset(a.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:i%2?"#181514":"#1A1717",fontSize:"0.85rem",opacity:a.status==="retired"?.55:1}},
           e("div",{style:cell},e("div",{style:{fontWeight:600}},U(a.model)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).join(" · ")),
-            a.specs&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
+            a.specs&&specKind(a.type)==="handheld"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.androidNow)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
+              [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?a.specs.androidNow+(a.specs.androidUp?" → "+a.specs.androidUp:""):""].filter(Boolean).join(" · ")),
+            a.specs&&specKind(a.type)==="pc"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
               [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).join(" · "),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
-            a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation}))),
+            hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation}))),
           e("div",{style:cell},
-            e("div",{style:{display:"flex",gap:6,alignItems:"center"}},a.owner?[e(Av,{key:"a",id:a.owner,size:22}),e("span",{key:"n",style:cell},pname(a.owner))]:e("span",{style:{color:"#8A8583"}},a.status==="in_stock"?t("in_it_stock"):"—")),
+            e("div",{style:{display:"flex",gap:6,alignItems:"center"}},a.owner?[e(Av,{key:"a",id:a.owner,size:22}),e("span",{key:"n",style:cell},pname(a.owner))]:a.holder?e("bdi",{className:"hh-holder",style:cell},holderName(a)):e("span",{style:{color:"#8A8583"}},a.status==="in_stock"?t("in_it_stock"):"—")),
             (()=>{ const hp=a.owner&&person(a.owner); const bits=[hp&&hp.dept?deptName(hp.dept):"",hp&&hp.sector&&CFG.sectors[hp.sector]?L(CFG.sectors[hp.sector]):"",a.empPriority&&CFG.empPriorities[a.empPriority]?"⭐ "+L(CFG.empPriorities[a.empPriority]):"",a.location?"📍 "+L(CFG.assetLocations[a.location]||{en:a.location}):"",a.received?t("since",{d:a.received}):""].filter(Boolean);
               return bits.length?e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:3}},bits.join(" · ")):null; })()),
           e("div",{style:cell},e(AssetStatus,{s:a.status})),
@@ -802,18 +832,19 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
   useEffect(()=>{ api("asset-history",{id:a.id}).then(setHist).catch(()=>setHist([])); },[a.id,a.owner]);
   const mine=tickets.filter(x=>x.asset===a.id).sort((x,y)=>y.created-x.created), exp=a.hasWarranty&&a.warranty&&a.warranty<todayStr();
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
-  return e(Modal,{title:e("span",null,"💻 ",U(a.model)),onClose,w:620},
+  return e(Modal,{title:e("span",null,isHandheld(a.type)?"📱 ":"💻 ",U(a.model)),onClose,w:620},
     row(t("a_type"),L(CFG.assetTypes[a.type])),row(t("status"),e(AssetStatus,{s:a.status})),
-    row(t("h_holder"),a.owner?pname(a.owner):(a.status==="in_stock"?t("in_it_stock"):"—")),
+    row(t("h_holder"),a.owner?pname(a.owner):a.holder?e("span",{id:"asset-holder"},e("bdi",null,a.holder.en),e("br"),e("bdi",{dir:"rtl"},a.holder.ar)):(a.status==="in_stock"?t("in_it_stock"):"—")),
     a.owner?row(t("emp_prio"),a.empPriority&&CFG.empPriorities[a.empPriority]?L(CFG.empPriorities[a.empPriority]):"—"):null,
     row(t("a_loc"),a.location?L(CFG.assetLocations[a.location]||{en:a.location}):"—"),
     row(t("a_serial"),a.serial||"—"),row(t("a_purchased"),a.purchased||"—"),
-    a.owner?row(t("a_received"),a.received||"—"):null,
+    a.owner||a.holder?row(t("a_received"),a.received||"—"):null,
     row(t("h_warranty"),e("span",{style:{color:warrantyColor(a)}},warrantyText(a)+(exp?" ("+t("expired")+")":""))),
     a.notes?row(t("a_notes"),U(a.notes)):null,
     hasSpecs(a.type)&&a.specs&&e("div",{id:"asset-specs"},
       e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 4px"}},t("specs")),
       row(t("sp_cpu"),a.specs.cpu||"—"),row(t("sp_ram"),a.specs.ram||"—"),row(t("sp_storage"),a.specs.storage||"—"),
+      specKind(a.type)==="handheld"?[row(t("sp_battery"),a.specs.battery||"—"),row(t("sp_android_now"),a.specs.androidNow||"—"),row(t("sp_android_up"),a.specs.androidUp||"—")].map((x,i)=>e(React.Fragment,{key:i},x)):
       row(t("sp_win11"),a.specs.win11==="yes"?e(Pill,{c:"#34D399"},t("sp_win11_yes")):a.specs.win11==="no"?e(Pill,{c:"#EF4444"},t("sp_win11_no")):e("span",{style:{color:"#8A8583"}},t("sp_win11_unk"))),
       row(t("sp_life"),a.specs.lifetime||"—"),row(t("sp_rec"),e(RecPill,{r:a.specs.recommendation}))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("alloc_history")),
@@ -826,7 +857,8 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
       e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:"1 1 160px",minWidth:0,overflowWrap:"anywhere"}},U(x.title)),e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},fmtDate(x.created)),e(StatB,{s:x.status}))):e(Empty,{text:t("no_device_tickets")}),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:18,flexWrap:"wrap"}},
       isLeadRole(role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
-      a.status!=="retired"&&e("button",{id:"asset-allocate",onClick:onAllocate,style:BS},t("allocate")),
+      a.status!=="retired"&&!isHandheld(a.type)&&e("button",{id:"asset-allocate",onClick:onAllocate,style:BS},t("allocate")),
+      a.status!=="retired"&&isHandheld(a.type)&&e("span",{style:{fontSize:"0.78rem",color:"#8A8583",alignSelf:"center",marginInlineEnd:"auto"}},t("hh_alloc_hint")),
       e("button",{id:"asset-edit",onClick:onEdit,style:BP},t("edit"))));
 }
 function AllocateModal({a,assets,onClose,onDone}){
@@ -859,23 +891,37 @@ function AllocateModal({a,assets,onClose,onDone}){
 }
 function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
   const [a,setA]=useState(()=>clone(a0)); const set=(k,v)=>setA(x=>({...x,[k]:v}));
-  const sp={cpu:"",ram:"",storage:"",win11:"",lifetime:"",recommendation:"",...(a.specs||{})};
+  const sp={cpu:"",ram:"",storage:"",win11:"",lifetime:"",recommendation:"",battery:"",androidNow:"",androidUp:"",...(a.specs||{})};
+  const kind=specKind(a.type), hh=kind==="handheld";
+  const holder={en:"",ar:"",...(a.holder||{})}, hasHolder=hh?!!(holder.en.trim()||holder.ar.trim()):!!a.owner;
+  /* Typing a handheld holder's name works like picking a person: the device becomes "In use" if it was in stock. */
+  const setHolder=(k,v)=>setA(x=>{ const h={en:"",ar:"",...(x.holder||{}),[k]:v}, any=!!(h.en.trim()||h.ar.trim());
+    return {...x,holder:h,received:any?x.received:"",status:any&&x.status==="in_stock"?"in_use":x.status}; });
+  const [lerr,setLerr]=useState("");
+  const save=()=>{ const he=hh?holderNameError(holder):""; setLerr(he); if(he) return;
+    const keys=hh?["cpu","ram","storage","battery","androidNow","androidUp","lifetime","recommendation"]:["cpu","ram","storage","win11","lifetime","recommendation"];
+    onSave({...a,owner:hh?null:a.owner,empPriority:hh?"":a.empPriority,holder:hh&&hasHolder?{en:holder.en.trim(),ar:holder.ar.trim()}:null,received:hasHolder?a.received:"",
+      specs:kind?Object.fromEntries(keys.map(k=>[k,sp[k]])):null}); };
   const setSp=(k,v)=>setA(x=>({...x,specs:{...sp,...(x.specs||{}),[k]:v}}));
   const field=(id,label,el)=>e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:id},label),el);
   const grid={display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,marginBottom:14};
   return e(Modal,{title:isNew?t("new_device"):t("edit")+": "+a0.model,onClose,w:620},
     e("div",{className:"g2",style:grid},
-      field("ae-type",t("a_type")+" *",e("select",{id:"ae-type",value:a.type,onChange:ev=>set("type",ev.target.value),style:IS},Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k]))))),
+      field("ae-type",t("a_type")+" *",e("select",{id:"ae-type",value:a.type,onChange:ev=>{const v=ev.target.value; setLerr("");
+        setA(x=>isHandheld(v)?{...x,type:v,owner:null,empPriority:"",received:(x.holder&&(x.holder.en||x.holder.ar))?x.received:""}:{...x,type:v,holder:null,received:x.owner?x.received:""});},style:IS},Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k]))))),
       field("ae-model",t("a_model")+" *",e("input",{id:"ae-model",dir:"ltr",value:a.model,placeholder:t("a_model_ph"),onChange:ev=>set("model",ev.target.value),style:IS})),
       field("ae-serial",t("serial_opt"),e("input",{id:"ae-serial",dir:"ltr",value:a.serial||"",onChange:ev=>set("serial",ev.target.value),style:IS})),
       field("ae-status",t("status")+" *",e("select",{id:"ae-status",value:a.status,onChange:ev=>set("status",ev.target.value),style:IS},Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n))))),
-      field("ae-owner",t("a_owner"),e("select",{id:"ae-owner",value:a.owner||"",onChange:ev=>{const v=ev.target.value||null;setA(x=>({...x,owner:v,received:v&&v===x.owner?x.received:"",empPriority:v?x.empPriority:"",status:v&&x.status==="in_stock"?"in_use":x.status}));},style:IS},e("option",{value:""},t("none_dash")),CFG.people.filter(p=>p.active!==false||p.id===a.owner).map(p=>e("option",{key:p.id,value:p.id},p.name)))),
-      a.owner&&field("ae-prio",t("emp_prio"),e("select",{id:"ae-prio",value:a.empPriority||"",onChange:ev=>set("empPriority",ev.target.value),style:IS},e("option",{value:""},t("emp_prio_none")),Object.keys(CFG.empPriorities||{}).map(k=>e("option",{key:k,value:k},L(CFG.empPriorities[k]))))),
+      hh&&field("ae-hh-en",t("hh_name_en"),e("input",{id:"ae-hh-en",dir:"ltr",lang:"en",autoComplete:"off",value:holder.en,placeholder:t("hh_name_en_ph"),onChange:ev=>setHolder("en",ev.target.value),style:IS})),
+      hh&&field("ae-hh-ar",t("hh_name_ar"),e("input",{id:"ae-hh-ar",dir:"rtl",lang:"ar",autoComplete:"off",value:holder.ar,placeholder:t("hh_name_ar_ph"),onChange:ev=>setHolder("ar",ev.target.value),style:IS})),
+      hh&&e("div",{id:"ae-hh-hint",style:{gridColumn:"1 / -1",fontSize:"0.78rem",color:"#8A8583",marginTop:-6}},t("hh_name_hint")),
+      !hh&&field("ae-owner",t("a_owner"),e("select",{id:"ae-owner",value:a.owner||"",onChange:ev=>{const v=ev.target.value||null;setA(x=>({...x,owner:v,received:v&&v===x.owner?x.received:"",empPriority:v?x.empPriority:"",status:v&&x.status==="in_stock"?"in_use":x.status}));},style:IS},e("option",{value:""},t("none_dash")),CFG.people.filter(p=>p.active!==false||p.id===a.owner).map(p=>e("option",{key:p.id,value:p.id},p.name)))),
+      !hh&&a.owner&&field("ae-prio",t("emp_prio"),e("select",{id:"ae-prio",value:a.empPriority||"",onChange:ev=>set("empPriority",ev.target.value),style:IS},e("option",{value:""},t("emp_prio_none")),Object.keys(CFG.empPriorities||{}).map(k=>e("option",{key:k,value:k},L(CFG.empPriorities[k]))))),
       field("ae-loc",t("a_loc"),e("select",{id:"ae-loc",value:a.location||"",onChange:ev=>set("location",ev.target.value),style:IS},e("option",{value:""},t("a_loc_none")),Object.keys(CFG.assetLocations||{}).map(k=>e("option",{key:k,value:k},L(CFG.assetLocations[k]))))),
       field("ae-bought",t("a_purchased"),e("input",{id:"ae-bought",type:"date",value:a.purchased||"",onChange:ev=>set("purchased",ev.target.value),style:IS})),
-      a.owner
+      hasHolder
         ? field("ae-received",t("a_received"),e("input",{id:"ae-received",type:"date",value:a.received||"",onChange:ev=>set("received",ev.target.value),style:IS}))
-        : field("ae-received",t("a_received"),e("div",{id:"ae-received",style:{...IS,color:"#6B6563",fontSize:"0.82rem",minHeight:42,display:"flex",alignItems:"center"}},t("a_received_need")))),
+        : field("ae-received",t("a_received"),e("div",{id:"ae-received",style:{...IS,color:"#6B6563",fontSize:"0.82rem",minHeight:42,display:"flex",alignItems:"center"}},t(hh?"hh_received_need":"a_received_need")))),
     /* Warranty: checkbox first; the end date appears (and is required) only when ticked. */
     e("div",{style:{...card,background:"#151211",padding:"12px 14px",marginBottom:14,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,alignItems:"end"},className:"g2"},
       e("label",{htmlFor:"ae-haswarr",style:{display:"flex",gap:10,alignItems:"center",cursor:"pointer",fontSize:"0.9rem",fontWeight:600,minHeight:42}},
@@ -886,19 +932,22 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
         : e("div",{style:{fontSize:"0.78rem",color:"#8A8583",alignSelf:"center"}},t("warranty_need"))),
     /* Laptop specs: only shown (and only saved) when the type is Laptop. */
     hasSpecs(a.type)&&e("fieldset",{id:"ae-specs",style:{...card,background:"#151211",padding:"12px 14px 14px",marginBottom:14,minWidth:0}},
-      e("legend",{style:{fontSize:"0.85rem",fontWeight:700,padding:"0 6px"}},"💻 "+t("specs")),
+      e("legend",{style:{fontSize:"0.85rem",fontWeight:700,padding:"0 6px"}},(hh?"📱 ":"💻 ")+t("specs")),
       e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}},
         field("sp-cpu",t("sp_cpu"),e("input",{id:"sp-cpu",dir:"ltr",value:sp.cpu,placeholder:t("sp_cpu_ph"),onChange:ev=>setSp("cpu",ev.target.value),style:IS})),
         field("sp-ram",t("sp_ram"),e("input",{id:"sp-ram",dir:"ltr",value:sp.ram,placeholder:t("sp_ram_ph"),onChange:ev=>setSp("ram",ev.target.value),style:IS})),
         field("sp-storage",t("sp_storage"),e("input",{id:"sp-storage",dir:"ltr",value:sp.storage,placeholder:t("sp_storage_ph"),onChange:ev=>setSp("storage",ev.target.value),style:IS})),
-        field("sp-win11",t("sp_win11"),e("select",{id:"sp-win11",value:sp.win11,onChange:ev=>setSp("win11",ev.target.value),style:IS},
+        hh&&field("sp-battery",t("sp_battery"),e("input",{id:"sp-battery",value:sp.battery,placeholder:t("sp_battery_ph"),onChange:ev=>setSp("battery",ev.target.value),style:IS})),
+        hh&&field("sp-android-now",t("sp_android_now"),e("input",{id:"sp-android-now",dir:"ltr",value:sp.androidNow,placeholder:t("sp_android_now_ph"),onChange:ev=>setSp("androidNow",ev.target.value),style:IS})),
+        hh&&field("sp-android-up",t("sp_android_up"),e("input",{id:"sp-android-up",value:sp.androidUp,placeholder:t("sp_android_up_ph"),onChange:ev=>setSp("androidUp",ev.target.value),style:IS})),
+        !hh&&field("sp-win11",t("sp_win11"),e("select",{id:"sp-win11",value:sp.win11,onChange:ev=>setSp("win11",ev.target.value),style:IS},
           e("option",{value:""},t("sp_win11_unk")),e("option",{value:"yes"},t("sp_win11_yes")),e("option",{value:"no"},t("sp_win11_no")))),
         field("sp-life",t("sp_life"),e("input",{id:"sp-life",value:sp.lifetime,placeholder:t("sp_life_ph"),onChange:ev=>setSp("lifetime",ev.target.value),style:IS}))),
       e("div",{style:{marginTop:14}},field("sp-rec",t("sp_rec"),e("select",{id:"sp-rec",value:sp.recommendation,onChange:ev=>setSp("recommendation",ev.target.value),style:IS},
         e("option",{value:""},t("sp_rec_none")),SPEC_RECS.map(([k])=>e("option",{key:k,value:k},t("sp_rec_"+k))))))),
     e("div",{style:{marginBottom:14}},field("ae-notes",t("a_notes"),e("textarea",{id:"ae-notes",rows:2,value:a.notes,onChange:ev=>set("notes",ev.target.value),style:{...IS,resize:"vertical"}}))),
-    e(ErrBox,{text:err}),
-    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"ae-save",disabled:busy,onClick:()=>onSave({...a,specs:hasSpecs(a.type)?sp:null}),style:BP},busy?t("saving"):t("save"))));
+    e(ErrBox,{text:lerr||err}),
+    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"ae-save",disabled:busy,onClick:save,style:BP},busy?t("saving"):t("save"))));
 }
 
 function KBView({onKB,admin,onEdit,onAdd,onDelete}){

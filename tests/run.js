@@ -382,6 +382,26 @@ async function tests() {
   ok(r.status === 200 && mon.hasWarranty === false && mon.warranty === null, "no warranty: any end date is ignored");
   ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "monitor", model: "Bad date", status: "in_stock", hasWarranty: true, warranty: "2026-02-30" } })).status === 400, "impossible date refused");
   ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "spaceship", model: "x", status: "in_stock" } })).status === 400, "unknown device type refused");
+  // Handhelds: holder typed by name (English + Arabic, at least 3 names each), no system user; Android specs.
+  const hhBase = { type: "handheld", model: "Zebra TC21", serial: "HH-1", status: "in_stock", purchased: "2024-01-10", hasWarranty: true, warranty: "2027-01-10" };
+  ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "Ahmed Mohamed", ar: "أحمد محمد هاني" } } })).status === 400, "handheld holder needs at least 3 names");
+  ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "Ahmed Mohamed Hany", ar: "" } } })).status === 400, "handheld holder needs the Arabic name too");
+  ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "أحمد محمد هاني", ar: "أحمد محمد هاني" } } })).status === 400, "English holder name must be in English letters");
+  ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "Ahmed Mohamed Hany", ar: "Ahmed Mohamed Hany" } } })).status === 400, "Arabic holder name must be in Arabic letters");
+  r = await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, status: "in_use", owner: P["sara@dar.test"].id, received: "2024-02-01",
+    holder: { en: "  Ahmed   Mohamed Hany ", ar: "أحمد محمد هاني" },
+    specs: { cpu: "Snapdragon 660", ram: "4 GB", storage: "32 GB", battery: "3735 mAh", androidNow: "Android 10", androidUp: "Android 11", lifetime: "2 years", recommendation: "replace_1y", win11: "yes" } } });
+  const hh = r.status === 200 && r.body.find(a => a.model === "Zebra TC21");
+  ok(hh && hh.holder.en === "Ahmed Mohamed Hany" && hh.holder.ar === "أحمد محمد هاني" && hh.owner === null && hh.received === "2024-02-01", "handheld saved with typed holder names (no system user), received date kept");
+  ok(hh && hh.specs.battery === "3735 mAh" && hh.specs.androidNow === "Android 10" && hh.specs.androidUp === "Android 11" && hh.specs.recommendation === "replace_1y" && !hh.specs.win11, "handheld specs: battery + current / upgradeable Android, no Windows 11 field");
+  ok((await call("karim@dar.test", "allocate-asset", { id: hh.id, to: P["sara@dar.test"].id })).status === 400, "handhelds aren't handed over through Allocate");
+  r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, holder: null, status: "in_stock" } });
+  const hh2 = r.body.find(a => a.id === hh.id);
+  ok(hh2.holder === null && hh2.received === null, "clearing the holder returns the handheld to stock without a received date");
+  r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, type: "monitor" } });
+  const hh3 = r.body.find(a => a.id === hh.id);
+  ok(hh3.holder === null && hh3.specs === null, "changing a handheld to another type clears its holder name and handheld specs");
+  await call("karim@dar.test", "delete-asset", { id: hh.id });
   ok(dell.location === "" && dell.received === null, "a new device starts with no location and no received date");
   await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "laptop", model: "Spare ThinkPad", status: "in_stock" } });
   const spare = (await call("karim@dar.test", "list-assets")).body.find(a => a.model === "Spare ThinkPad");

@@ -231,13 +231,28 @@ module.exports = async function handler(req, res) {
       if (a.empPriority && !IT.inList(st, "empPriorities", a.empPriority)) return fail(res, 400, "Choose an employee priority from the list.");
       const day = v => { const s = str(v, 10).trim(); if (!s) return null; const d = new Date(s + "T00:00:00Z"); if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw new Error("Dates must be valid (YYYY-MM-DD)."); return s; };
       const members = await IT.loadUsers();
-      const owner = a.owner ? (members.some(m => m.id === a.owner && m.active !== false) ? a.owner : null) : null;
-      if (a.owner && !owner) return fail(res, 400, "That person isn't an active user.");
+      const kind = IT.specKind(st, a.type), handheld = kind === "handheld";
+      // Handhelds: the holder isn't a system user — their full name (at least 3 names) in English and Arabic, no email.
+      const words = v => v.split(/\s+/).filter(Boolean).length, hasArabic = v => /[\u0600-\u06FF]/.test(v);
+      const hEn = handheld ? str(a.holder && a.holder.en, 120).replace(/\s+/g, " ").trim() : "", hAr = handheld ? str(a.holder && a.holder.ar, 120).replace(/\s+/g, " ").trim() : "";
+      if (hEn || hAr) {
+        if (!hEn || !hAr) return fail(res, 400, "Enter the holder's name in both English and Arabic.");
+        if (words(hEn) < 3 || words(hAr) < 3) return fail(res, 400, "Enter at least 3 names for the holder (e.g. Ahmed Mohamed Hany), in English and in Arabic.");
+        if (hasArabic(hEn)) return fail(res, 400, "The English name must be written in English letters.");
+        if (!hasArabic(hAr)) return fail(res, 400, "The Arabic name must be written in Arabic letters.");
+      }
+      const holder = !!hEn;
+      const owner = !handheld && a.owner ? (members.some(m => m.id === a.owner && m.active !== false) ? a.owner : null) : null;
+      if (!handheld && a.owner && !owner) return fail(res, 400, "That person isn't an active user.");
       const hasWarranty = !!a.hasWarranty;
       const row = { type: a.type, model: str(a.model, 120).trim(), serial: str(a.serial, 80).trim() || null, owner_id: owner,
-        location: a.location || null, received_on: owner ? day(a.received) : null, emp_priority: owner ? (a.empPriority || null) : null,
+        location: a.location || null, received_on: owner || holder ? day(a.received) : null, emp_priority: owner ? (a.empPriority || null) : null,
         status: a.status, purchased_on: day(a.purchased), has_warranty: hasWarranty, warranty_end: hasWarranty ? day(a.warranty) : null,
-        notes: str(a.notes, 500).trim() || null, specs: IT.SPEC_TYPES.includes(a.type) ? IT.cleanSpecs(a.specs) : null, updated_at: nowIso() };
+        notes: str(a.notes, 500).trim() || null, specs: kind ? IT.cleanSpecs(a.specs, kind) : null, updated_at: nowIso() };
+      // The holder-name columns (schema.sql section 32) are only written for handhelds, or to clear them when a
+      // device stops being a handheld — so saving other devices keeps working even before section 32 is run.
+      const prev = body.isNew ? null : check(await supabase.from("assets").select("*").eq("id", str(a.id, 40)).maybeSingle());
+      if (handheld || (prev && (prev.holder_name || prev.holder_name_ar))) Object.assign(row, { holder_name: hEn || null, holder_name_ar: hAr || null });
       if (!row.model) return fail(res, 400, "Enter the make and model.");
       if (row.received_on && row.purchased_on && row.received_on < row.purchased_on) return fail(res, 400, "The received date can't be before the purchase date.");
       if (hasWarranty && !row.warranty_end) return fail(res, 400, "Enter when the warranty ends, or untick “Under warranty”.");
@@ -247,7 +262,7 @@ module.exports = async function handler(req, res) {
         await IT.logActivity(viewer.id, "assets", "added", newId, `Added device ${newId} · ${row.model}`, `أضاف جهاز ${newId} · ${row.model}`);
         if (owner) await supabase.from("asset_events").insert({ asset_id: newId, from_id: null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
       } else {
-        const existing = check(await supabase.from("assets").select("id, owner_id, status, model").eq("id", str(a.id, 40)).maybeSingle());
+        const existing = prev;
         if (!existing) return fail(res, 404, "Device not found.");
         check(await supabase.from("assets").update(row).eq("id", existing.id));
         const stTxt = existing.status !== row.status ? ` (status: ${existing.status} → ${row.status})` : "";
@@ -271,6 +286,7 @@ module.exports = async function handler(req, res) {
       if (to && to === dev.owner_id) return fail(res, 400, "The device is already allocated to this person.");
       if (!to && !dev.owner_id) return fail(res, 400, "The device is already with IT.");
       const st = await IT.loadSettings();
+      if (IT.isHandheldType(st, dev.type)) return fail(res, 400, "Handhelds are handed over by editing the device and typing the holder's name.");
       if (body.location && !IT.inList(st, "locations", body.location)) return fail(res, 400, "Choose a location from the list.");
       if (body.empPriority && !IT.inList(st, "empPriorities", body.empPriority)) return fail(res, 400, "Choose an employee priority from the list.");
       const received = to ? day(body.received) : null;                 // left empty unless entered

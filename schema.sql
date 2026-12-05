@@ -462,3 +462,11 @@ alter table purchase_requests add constraint purchase_requests_status_check
 alter table purchase_requests add column if not exists cancelled_by uuid references users(id);
 alter table purchase_requests add column if not exists cancelled_at timestamptz;
 alter table purchase_requests add column if not exists cancel_note  text;
+
+-- ════════════════════════════════════════════════════════════
+-- 32. Handheld holders (upgrade-safe). Handhelds are held by people who aren't system users,
+--     so the holder is a typed full name (at least 3 names) in English and in Arabic — no email.
+--     Handheld specs (battery, current Android version, upgradeable to) live in the existing specs column.
+-- ════════════════════════════════════════════════════════════
+alter table assets add column if not exists holder_name    text;
+alter table assets add column if not exists holder_name_ar text;
