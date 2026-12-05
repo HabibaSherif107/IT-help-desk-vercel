@@ -1329,7 +1329,8 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit}){
   const keys=Object.keys(CFG.prStatuses||{});
   const ql=q.trim().toLowerCase();
   const rows=prs.filter(p=>(tab==="all"||p.status===tab)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
-  const cols="minmax(110px,1fr) minmax(150px,1.6fr) minmax(70px,.6fr) minmax(120px,1fr) minmax(130px,1.1fr) minmax(100px,.9fr) 250px";
+  // Compact columns so the whole table (buttons included) fits next to the menu on a laptop or iPad (~720px).
+  const cols="minmax(72px,.8fr) minmax(80px,1.4fr) minmax(40px,.4fr) minmax(80px,.9fr) minmax(112px,1fr) minmax(78px,.8fr) 146px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
   const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered"].includes(p.status));
   return e("div",null,
@@ -1345,18 +1346,18 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit}){
       e("select",{id:"pr-by","aria-label":t("h_created_by"),value:fb,onChange:ev=>setFb(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("pr_anyone")),[...new Set(prs.map(p=>p.createdBy))].map(id=>e("option",{key:id,value:id},pname(id)))),
       e(DateFilter,{df,set:setDf,fields:PF,id:"pr-date"})),
     !prs.length?e(Empty,{text:t("no_prs")}):
-    e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:960}},
-      e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_ref"),t("h_created_by"),t("h_items"),t("h_total"),t("status"),t("h_date"),""].map((h,i)=>e("span",{key:i,style:cell},h))),
-      rows.map((p,n)=>e("div",{key:p.id,className:"hov pr-row",role:"button",tabIndex:0,"aria-label":p.id,onClick:()=>onOpen(p.id),onKeyDown:ev=>{ if(ev.target===ev.currentTarget&&(ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); onOpen(p.id); } },style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",cursor:"pointer",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
+    e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:660}},
+      e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:8,padding:"9px 12px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_ref"),t("h_created_by"),t("h_items"),t("h_total"),t("status"),t("h_date"),""].map((h,i)=>e("span",{key:i,style:cell},h))),
+      rows.map((p,n)=>e("div",{key:p.id,className:"hov pr-row",role:"button",tabIndex:0,"aria-label":p.id,onClick:()=>onOpen(p.id),onKeyDown:ev=>{ if(ev.target===ev.currentTarget&&(ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); onOpen(p.id); } },style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",cursor:"pointer",gridTemplateColumns:cols,gap:8,padding:"10px 12px",boxSizing:"border-box",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
         e("span",{style:{...cell,fontFamily:"monospace",fontWeight:700}},p.id),
         e("span",{style:cell},pname(p.createdBy)),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums"}},p.lines.length),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums",fontWeight:600}},money(p.total)),
         e("div",{style:cell},e(PRStatus,{s:p.status})),
         e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)),
-        e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap"}},
-          e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},title:t("print"),"aria-label":t("print")+" "+p.id,style:{...BSm,padding:"5px 10px",whiteSpace:"nowrap"}},t("print")),
-          p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"5px 10px",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
+        e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap",minWidth:0}},
+          e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},title:t("print"),"aria-label":t("print")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("print")),
+          p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
