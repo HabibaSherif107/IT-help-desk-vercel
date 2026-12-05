@@ -308,6 +308,7 @@ const S = {
   confirm_delete_item:["Delete “{n}” and its history?","حذف «{n}» وسجله؟"], qty_now:["Now: {n}","الآن: {n}"],
   new_pr:["+ New purchase request","+ طلب شراء جديد"], new_pr_title:["New purchase request","طلب شراء جديد"], no_prs:["No purchase requests yet.","لا توجد طلبات شراء بعد."],
   pr_all:["All","الكل"], h_ref:["Request","الطلب"], h_items:["Items","الأصناف"], h_total:["Total (EGP)","الإجمالي (جنيه)"], h_created_by:["Created by","أنشأه"], h_date:["Date","التاريخ"],
+  pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"],
   pr_print_link:["Open link ↗","فتح الرابط ↗"], pr_pdf_tip:["To keep the links clickable in the PDF, choose “Save as PDF” as the printer (not “Microsoft Print to PDF”). This note isn't printed.","لكي تبقى الروابط قابلة للضغط في ملف PDF، اختر «حفظ بتنسيق PDF / Save as PDF» كطابعة (وليس Microsoft Print to PDF). هذه الملاحظة لا تُطبع."],
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
   l_unit:["Unit Price (EGP)","سعر الوحدة (جنيه)"], l_total:["Total Price (EGP)","السعر الإجمالي (جنيه)"], grand_total:["Grand Total (EGP)","الإجمالي الكلي (جنيه)"],
@@ -1323,12 +1324,12 @@ function PRStatus({s}){ const x=(CFG.prStatuses||{})[s]||{n:{en:s},c:"#64748B"};
 const prCanEdit = (p,me,role) => ["draft","rejected"].includes(p.status) && (p.createdBy===me || isLeadRole(role));
 
 const PF=[["created","df_created",p=>p.created],["submitted","df_submitted",p=>p.submitted],["decided","df_decided",p=>p.decided],["received","df_received_pr",p=>p.received]];
-function PRView({prs,me,role,onOpen,onNew}){
+function PRView({prs,me,role,onOpen,onNew,onResubmit}){
   const [tab,setTab]=useState("all"), [q,setQ]=useState(""), [fb,setFb]=useState(""), [df,setDf]=useDateFilter(PF);
   const keys=Object.keys(CFG.prStatuses||{});
   const ql=q.trim().toLowerCase();
   const rows=prs.filter(p=>(tab==="all"||p.status===tab)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
-  const cols="minmax(110px,1fr) minmax(150px,1.6fr) minmax(70px,.6fr) minmax(120px,1fr) minmax(130px,1.1fr) minmax(100px,.9fr)";
+  const cols="minmax(110px,1fr) minmax(150px,1.6fr) minmax(70px,.6fr) minmax(120px,1fr) minmax(130px,1.1fr) minmax(100px,.9fr) 250px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
   const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered"].includes(p.status));
   return e("div",null,
@@ -1344,15 +1345,18 @@ function PRView({prs,me,role,onOpen,onNew}){
       e("select",{id:"pr-by","aria-label":t("h_created_by"),value:fb,onChange:ev=>setFb(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("pr_anyone")),[...new Set(prs.map(p=>p.createdBy))].map(id=>e("option",{key:id,value:id},pname(id)))),
       e(DateFilter,{df,set:setDf,fields:PF,id:"pr-date"})),
     !prs.length?e(Empty,{text:t("no_prs")}):
-    e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:680}},
-      e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_ref"),t("h_created_by"),t("h_items"),t("h_total"),t("status"),t("h_date")].map((h,i)=>e("span",{key:i,style:cell},h))),
-      rows.map((p,n)=>e("button",{key:p.id,className:"hov",onClick:()=>onOpen(p.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
+    e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:960}},
+      e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_ref"),t("h_created_by"),t("h_items"),t("h_total"),t("status"),t("h_date"),""].map((h,i)=>e("span",{key:i,style:cell},h))),
+      rows.map((p,n)=>e("div",{key:p.id,className:"hov pr-row",role:"button",tabIndex:0,"aria-label":p.id,onClick:()=>onOpen(p.id),onKeyDown:ev=>{ if(ev.target===ev.currentTarget&&(ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); onOpen(p.id); } },style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",cursor:"pointer",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:n%2?"#181514":"#1A1717",fontSize:"0.85rem"}},
         e("span",{style:{...cell,fontFamily:"monospace",fontWeight:700}},p.id),
         e("span",{style:cell},pname(p.createdBy)),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums"}},p.lines.length),
         e("span",{style:{...cell,fontVariantNumeric:"tabular-nums",fontWeight:600}},money(p.total)),
         e("div",{style:cell},e(PRStatus,{s:p.status})),
-        e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)))),
+        e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)),
+        e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap"}},
+          e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},title:t("print"),"aria-label":t("print")+" "+p.id,style:{...BSm,padding:"5px 10px",whiteSpace:"nowrap"}},t("print")),
+          p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"5px 10px",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
@@ -1366,18 +1370,29 @@ function printPR(p){
   const lines=p.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.name)}</td><td>${l.link?prLink(l.link):""}</td><td class="n">${l.qty}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.total)}</td></tr>`).join("");
   const sig=(label,id,ts)=>`<div class="sig"><div><b>${htmlEsc(label)}:</b> ${htmlEsc(id?pname(id):"")}</div><div><b>${htmlEsc(t("signature"))}:</b> ____________________</div><div><b>${htmlEsc(t("h_date"))}:</b> ${ts?htmlEsc(fmtDay(ts)):""}</div></div>`;
   const decided=p.status!=="rejected"&&p.decidedBy;
+  // What happened so far, so a draft / ordered / cancelled sheet says where the request stands.
+  const fact=(label,id,ts,extra)=>`<div><b>${htmlEsc(label)}:</b> ${htmlEsc([id?pname(id):"",ts?fmtDay(ts):""].filter(Boolean).join(" · "))}${extra?` — ${htmlEsc(extra)}`:""}</div>`;
+  const stage=(p.status==="draft"?`<div class="banner">${htmlEsc(t("pr_print_draft"))}</div>`:"")
+    +(p.status==="cancelled"?`<div class="banner cx">${htmlEsc(t("pr_print_cancelled"))}</div>`:"")
+    +`<div class="facts">`
+    +(p.status==="rejected"?fact(t("pr_rejected_by"),p.decidedBy,p.decided,p.decisionNote):"")
+    +(p.ordered?fact(t("ordered_on"),null,p.ordered):"")
+    +(p.received?fact(t("received_by"),p.receivedBy,p.received):"")
+    +(p.status==="cancelled"?fact(t("pr_cancelled_by"),p.cancelledBy,p.cancelled,p.cancelNote):"")+`</div>`;
   w.document.write(`<!DOCTYPE html><html dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${htmlEsc(p.id)}</title><style>
     body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 18px}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
     .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
     .tip{background:#FFF8E1;border:1px solid #F5C451;border-radius:6px;padding:8px 12px;font-size:12px;margin-bottom:14px} @media print{.tip{display:none}} tfoot td{font-weight:700;background:#f3e9e9}
-    .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
+    .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0;letter-spacing:.5px} .banner.cx{border-color:#b91c1c;color:#b91c1c}
+    .facts{margin-top:12px;font-size:13px;line-height:1.9} .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
     a{color:#111} @media print{body{margin:12mm}}</style></head><body>
     ${p.lines.some(l=>l.link)?`<div class="tip">${htmlEsc(t("pr_pdf_tip"))}</div>`:""}
     <h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div>
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
     ${p.notes?`<div class="note"><b>${htmlEsc(t("pr_notes"))}:</b> ${htmlEsc(p.notes)}</div>`:""}
+    ${stage}
     <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("pr_approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
     <script>window.onload=function(){window.print();}<\/script></body></html>`);
   w.document.close();
@@ -1631,6 +1646,8 @@ function App(){
   };
   const selStock=stockSel&&stock.find(i=>i.id===stockSel), selPR=prSel&&prs.find(p=>p.id===prSel);
   const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(msg)); return r; };
+  // "Edit & resubmit" a cancelled request: a new request starting from its items (the cancelled one stays as it is).
+  const resubmitPR=src=>{ setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); };
   const savePR=async(p,submit)=>{ setABusy(true); setAErr("");
     try{ const r=await api("save-pr",{pr:p}); setPrs(r.prs); setPrEd(null); setPrSel(r.id);
       if(submit){ const lead=isLeadRole(role); try{ setPrs(await api(lead?"order-pr":"submit-pr",{id:r.id})); toast(t(lead?"toast_pr_ordered":"toast_pr_submitted")); }catch(x){ toast(x.message,"error"); } } else toast(t("toast_pr_saved")); }
@@ -1665,7 +1682,7 @@ function App(){
   else if(cur==="stock") body=e(StockView,{items:stock,onOpen:setStockSel,
     onRestock:list=>{ if(!list.length) return; setAErr(""); go("purchases");
       setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serials:"",quantity:0,min:"",notes:""}});}});
-  else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
+  else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onResubmit:resubmitPR,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
   else if(cur==="report") body=e(WeeklyReport,{toast,onGo:repGo});
   else if(cur==="admin") body=e(Admin,{key:adminAt?adminAt.n:0,tab0:adminAt&&adminAt.tab,q0:adminAt&&adminAt.q,setCfg,toast,onKB:setKb});
 
@@ -1706,7 +1723,7 @@ function App(){
     stockDel&&e(Confirm,{text:t("confirm_delete_item",{n:stockDel.name}),busy:aBusy,onClose:()=>setStockDel(null),onYes:async()=>{
       setABusy(true); try{ setStock(await api("delete-stock-item",{id:stockDel.id})); setStockSel(null); toast(t("toast_item_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setStockDel(null); } }}),
     selPR&&!prEd&&e(PRModal,{p:selPR,me,role,stock,onClose:()=>setPrSel(null),onAct:prAct,onEdit:()=>{setAErr("");setPrEd({item:selPR});},onDelete:()=>setPrDel(selPR.id),
-      onResubmit:()=>{ const src=selPR; setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); }}),
+      onResubmit:()=>resubmitPR(selPR)}),
     prEd&&e(PREditor,{p0:prEd.item,stock,busy:aBusy,err:aErr,onClose:()=>setPrEd(null),onSave:savePR}),
     prDel&&e(Confirm,{text:t("confirm_delete_pr",{id:prDel}),busy:aBusy,onClose:()=>setPrDel(null),onYes:async()=>{
       setABusy(true); try{ setPrs(await api("delete-pr",{id:prDel})); setPrSel(null); toast(t("toast_pr_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setPrDel(null); } }}),
