@@ -98,7 +98,7 @@ async function cleanLines(lines) {
 // ── Emails ────────────────────────────────────────────────────
 function prBody(pr, lines, lang) {
   const total = lines.reduce((s, l) => s + l.quantity * Number(l.unit_price), 0);
-  const rows = lines.map(l => `${l.line_no}. ${l.item_name} × ${l.quantity} @ ${money(l.unit_price)} = ${money(l.quantity * Number(l.unit_price))} EGP${l.product_link ? "\n   " + l.product_link : ""}`).join("\n");
+  const rows = lines.map(l => `${l.line_no}. ${l.item_name} × ${l.quantity} @ ${money(l.unit_price)} = ${money(l.quantity * Number(l.unit_price))} EGP${l.product_link ? `\n   [[link:${l.line_no - 1}:${lang}]]` : ""}`).join("\n");
   return (lang === "ar" ? `طلب الشراء: ${pr.id}\n\n${rows}\n\nالإجمالي: ${money(total)} جنيه` : `Purchase request: ${pr.id}\n\n${rows}\n\nGrand total: ${money(total)} EGP`)
     + (pr.notes ? (lang === "ar" ? `\nملاحظات: ${pr.notes}` : `\nNotes: ${pr.notes}`) : "");
 }
@@ -115,6 +115,7 @@ async function emailPR(kind, pr, to, extra = {}) {
   await Promise.allSettled(recipients.map(r => sendEmail({
     to: r, subject: `[${pr.id}] ${T[1]} / ${T[0]}`, headline: `🧾 ${T[1]} · ${T[0]}`, body,
     link: (process.env.APP_URL || "").replace(/\/+$/, "") + "/", linkLabel: "Open / فتح", kind: "pr_" + kind, ticketId: pr.id,
+    links: lines.reduce((a, l) => { a[l.line_no - 1] = l.product_link || ""; return a; }, []),   // index = line_no - 1 (see prBody)
   })));
 }
 

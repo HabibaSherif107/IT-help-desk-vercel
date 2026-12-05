@@ -21,10 +21,21 @@ const SEP = "\n\n──────────────\n\n";
 const esc = s => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function emailHtml({ headline, body, link, linkLabel }) {
+// Web links inside the text are written as tokens [[link:N:ar|en]] with the addresses in `links`:
+// the formatted (HTML) email shows a short "Open link ↗" hyperlink with the site's name, the plain-text
+// version (for mail programs that can't show HTML) keeps the full address so it still works.
+const LINK_RE = /\[\[link:(\d+):(ar|en)\]\]/g;
+const safeUrl = u => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x : null; } catch (_) { return null; } };
+const linkText = (body, links) => String(body).replace(LINK_RE, (_, i) => { const x = safeUrl((links || [])[i]); return x ? x.href : ""; });
+const linkHtml = (html, links) => html.replace(LINK_RE, (_, i, lang) => {
+  const x = safeUrl((links || [])[i]); if (!x) return "";
+  return `<a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" style="color:#F16A6F;font-weight:600;text-decoration:underline;">${lang === "ar" ? "فتح الرابط ↗" : "Open link ↗"}</a>`
+    + ` <span style="color:#8A8583;font-size:12px;"><bdi>${esc(x.hostname.replace(/^www\./, ""))}</bdi></span>`;
+});
+function emailHtml({ headline, body, link, linkLabel, links }) {
   const color = "#E11A22";
   const parts = String(body).split(SEP.trim());
-  const block = (txt, dir) => `<pre dir="${dir}" style="font-family:${dir === "rtl" ? "Tahoma,Arial" : "Inter,Arial"},sans-serif;white-space:pre-wrap;unicode-bidi:plaintext;color:#C9C6C4;line-height:1.8;margin:0;text-align:${dir === "rtl" ? "right" : "left"};">${esc(txt.trim())}</pre>`;
+  const block = (txt, dir) => `<pre dir="${dir}" style="font-family:${dir === "rtl" ? "Tahoma,Arial" : "Inter,Arial"},sans-serif;white-space:pre-wrap;unicode-bidi:plaintext;color:#C9C6C4;line-height:1.8;margin:0;text-align:${dir === "rtl" ? "right" : "left"};">${linkHtml(esc(txt.trim()), links)}</pre>`;
   const inner = parts.length === 2
     ? block(parts[0], "rtl") + `<hr style="border:none;border-top:1px solid #2A2626;margin:18px 0;">` + block(parts[1], "ltr")
     : block(body, "ltr");
@@ -35,7 +46,7 @@ function emailHtml({ headline, body, link, linkLabel }) {
 }
 
 // Never throws: a failed email must not fail the user's action.
-async function sendEmail({ to, subject, headline, body, link, linkLabel, kind, ticketId }) {
+async function sendEmail({ to, subject, headline, body, link, linkLabel, kind, ticketId, links }) {
   if (!to) return false;
   let ok = true;
   try {
@@ -43,8 +54,8 @@ async function sendEmail({ to, subject, headline, body, link, linkLabel, kind, t
       // MAIL_FROM_ADDRESS (optional) lets the emails show a shared/group address that the
       // SMTP_USER account is allowed to "send as" in Zoho. Otherwise the SMTP_USER address is used.
       from: `"${process.env.MAIL_FROM_NAME || "IT Help Desk"}" <${(process.env.MAIL_FROM_ADDRESS || "").trim() || process.env.SMTP_USER}>`,
-      to, subject, text: body,
-      html: emailHtml({ headline: headline || subject, body, link, linkLabel }),
+      to, subject, text: linkText(body, links),
+      html: emailHtml({ headline: headline || subject, body, link, linkLabel, links }),
     });
   } catch (err) {
     ok = false;

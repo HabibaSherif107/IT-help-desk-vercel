@@ -787,6 +787,16 @@ async function tests() {
   ok(r.status === 200 && (await call("omar@dar.test", "order-pr", { id: r.body.id })).body.find(p => p.id === r.body.id).status === "ordered", "an IT manager re-submits a cancelled request and orders it directly (no approval)");
   const rrep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
   ok(rrep.entries.some(x => x.ref === cpr && new RegExp("re-submitted as " + npr).test(x.en)) && rrep.entries.some(x => x.ref === npr && new RegExp("created from cancelled " + cpr).test(x.en)), "the Weekly report links the two requests both ways");
+  // ── Product links in purchase-request emails: short "Open link" in the formatted email ──
+  const longUrl = "https://www.amazon.eg/-/en/Samsung-990-PRO/dp/B0BHJJ9Y77/ref=sr_1_3?crid=2X1&keywords=samsung+990+pro&qid=1733&sr=8-3";
+  r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "SSD", link: longUrl, qty: 1, price: 6500 }, { name: "No link", qty: 1, price: 5 }, { name: "Mouse", link: "https://www.noon.com/egypt-ar/ماوس/N1/p/?o=a", qty: 1, price: 300 }] } });
+  n0 = mails.length;
+  await call("karim@dar.test", "submit-pr", { id: r.body.id });
+  const lm = mails.slice(n0).find(m => /needs your approval/.test(m.subject));
+  ok(lm && (lm.html.match(/>Open link ↗</g) || []).length === 2 && (lm.html.match(/>فتح الرابط ↗</g) || []).length === 2, "the email shows each product link as a short “Open link ↗” (Arabic and English parts)");
+  ok(lm.html.includes('href="' + longUrl.replace(/&/g, "&amp;") + '"') && !lm.html.includes(">" + longUrl) && lm.html.includes("amazon.eg") && lm.html.includes("noon.com"), "…linking to the full address, with the shop's name next to it (the long address isn't printed)");
+  ok(lm.html.includes("%D9%85%D8%A7%D9%88%D8%B3") && !/\[\[link/.test(lm.html + lm.text), "addresses with Arabic letters are encoded so they open; no placeholders left over");
+  ok(lm.text.includes(longUrl), "the plain-text version keeps the full address, so it still works in mail programs that can't show formatting");
   ok((await call("karim@dar.test", "bootstrap")).body.prStatuses.cancelled.n.ar === "ملغى", "\"Cancelled\" has an English and Arabic name");
   await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
   const after1000 = (await call("karim@dar.test", "list-prs")).body.map(p => p.id);
