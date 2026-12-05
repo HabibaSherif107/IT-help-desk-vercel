@@ -309,7 +309,9 @@ const S = {
   new_pr:["+ New purchase request","+ طلب شراء جديد"], new_pr_title:["New purchase request","طلب شراء جديد"], no_prs:["No purchase requests yet.","لا توجد طلبات شراء بعد."],
   pr_all:["All","الكل"], h_ref:["Request","الطلب"], h_items:["Items","الأصناف"], h_total:["Total (EGP)","الإجمالي (جنيه)"], h_created_by:["Created by","أنشأه"], h_date:["Date","التاريخ"],
   pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"],
-  pr_print_link:["Open link ↗","فتح الرابط ↗"], pr_pdf_tip:["To keep the links clickable in the PDF, choose “Save as PDF” as the printer (not “Microsoft Print to PDF”). This note isn't printed.","لكي تبقى الروابط قابلة للضغط في ملف PDF، اختر «حفظ بتنسيق PDF / Save as PDF» كطابعة (وليس Microsoft Print to PDF). هذه الملاحظة لا تُطبع."],
+  pr_pdf_btn:["⬇ Download PDF (clickable links)","⬇ تنزيل PDF (روابط قابلة للضغط)"], pr_pdf:["⬇ PDF","⬇ PDF"], pr_pdf_busy:["Preparing the PDF…","جارٍ تجهيز ملف PDF…"],
+  pr_pdf_fail:["The PDF couldn't be made. Please refresh the page and try again.","تعذّر إنشاء ملف PDF. حدّث الصفحة وحاول مرة أخرى."], pr_pdf_reopen:["Please use ⬇ PDF in the purchase request window.","استخدم زر ⬇ PDF في نافذة طلب الشراء."],
+  pr_print_link:["Open link ↗","فتح الرابط ↗"], pr_pdf_tip:["To send it as a PDF with clickable links, use this button (printing to PDF from an iPad, iPhone or “Microsoft Print to PDF” removes links). This note isn't printed.","لإرساله كملف PDF بروابط قابلة للضغط استخدم هذا الزر (الطباعة إلى PDF من الآيباد أو الآيفون أو Microsoft Print to PDF تحذف الروابط). هذه الملاحظة لا تُطبع."],
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
   l_unit:["Unit Price (EGP)","سعر الوحدة (جنيه)"], l_total:["Total Price (EGP)","السعر الإجمالي (جنيه)"], grand_total:["Grand Total (EGP)","الإجمالي الكلي (جنيه)"],
   l_stock:["Adds to stock item","يُضاف إلى صنف المخزون"], l_stock_none:["— New item (or same name) —","— صنف جديد (أو بنفس الاسم) —"], add_line:["+ Add line","+ إضافة سطر"], remove_line:["Remove line","حذف السطر"],
@@ -1324,7 +1326,7 @@ function PRStatus({s}){ const x=(CFG.prStatuses||{})[s]||{n:{en:s},c:"#64748B"};
 const prCanEdit = (p,me,role) => ["draft","rejected"].includes(p.status) && (p.createdBy===me || isLeadRole(role));
 
 const PF=[["created","df_created",p=>p.created],["submitted","df_submitted",p=>p.submitted],["decided","df_decided",p=>p.decided],["received","df_received_pr",p=>p.received]];
-function PRView({prs,me,role,onOpen,onNew,onResubmit}){
+function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
   const [tab,setTab]=useState("all"), [q,setQ]=useState(""), [fb,setFb]=useState(""), [df,setDf]=useDateFilter(PF);
   const keys=Object.keys(CFG.prStatuses||{});
   const ql=q.trim().toLowerCase();
@@ -1357,12 +1359,15 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit}){
         e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)),
         e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap",minWidth:0}},
           e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},title:t("print"),"aria-label":t("print")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("print")),
+          e("button",{className:"pr-row-pdf",onClick:ev=>{ev.stopPropagation();onPdf(p);},title:t("pr_pdf_btn"),"aria-label":t("pr_pdf_btn")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("pr_pdf")),
           p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
-function printPR(p){
-  const ar=AR(), w=window.open("","_blank"); if(!w) return;
+// The purchase-request sheet as a full HTML page. mode "print": opens the print dialog and shows an on-screen
+// "Download PDF" button; mode "pdf": a plain A4-wide page that pdfPR() turns into a PDF.
+function prSheetHtml(p,mode){
+  const ar=AR();
   // The product link is a short, one-line hyperlink ("Open link ↗ · amazon.eg"); the full address is only inside it.
   // (A long address printed as text wraps onto several lines, and PDF viewers then open only the first line → error.)
   const prLink=raw=>{ let u; try{ u=new URL(String(raw).trim()); }catch(_){ return ""; } if(!/^https?:$/.test(u.protocol)) return "";
@@ -1380,26 +1385,66 @@ function printPR(p){
     +(p.ordered?fact(t("ordered_on"),null,p.ordered):"")
     +(p.received?fact(t("received_by"),p.receivedBy,p.received):"")
     +(p.status==="cancelled"?fact(t("pr_cancelled_by"),p.cancelledBy,p.cancelled,p.cancelNote):"")+`</div>`;
-  w.document.write(`<!DOCTYPE html><html dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${htmlEsc(p.id)}</title><style>
+  return `<!DOCTYPE html><html dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${htmlEsc(p.id)}</title><style>
     body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 18px}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
     .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
     .tip{background:#FFF8E1;border:1px solid #F5C451;border-radius:6px;padding:8px 12px;font-size:12px;margin-bottom:14px} @media print{.tip{display:none}} tfoot td{font-weight:700;background:#f3e9e9}
-    .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0;letter-spacing:.5px} .banner.cx{border-color:#b91c1c;color:#b91c1c}
+    .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0} .banner.cx{border-color:#b91c1c;color:#b91c1c}
     .facts{margin-top:12px;font-size:13px;line-height:1.9} .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
-    a{color:#111} @media print{body{margin:12mm}}</style></head><body>
-    ${p.lines.some(l=>l.link)?`<div class="tip">${htmlEsc(t("pr_pdf_tip"))}</div>`:""}
+    .tip button{margin-inline-start:10px;background:#E11A22;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:12px}
+    a{color:#111} @media print{body{margin:12mm}} ${mode==="pdf"?"html,body{background:#fff} body{margin:0;padding:40px;width:794px;box-sizing:border-box}":""}</style></head><body>
+    ${mode==="print"?`<div class="tip">${htmlEsc(t("pr_pdf_tip"))}<button type="button" onclick="try{opener.__tfPrPdf(${htmlEsc(JSON.stringify(p.id))})}catch(e){alert(${htmlEsc(JSON.stringify(t("pr_pdf_reopen")))})}">${htmlEsc(t("pr_pdf_btn"))}</button></div>`:""}
     <h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div>
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
     ${p.notes?`<div class="note"><b>${htmlEsc(t("pr_notes"))}:</b> ${htmlEsc(p.notes)}</div>`:""}
     ${stage}
     <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("pr_approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
-    <script>window.onload=function(){window.print();}<\/script></body></html>`);
-  w.document.close();
+    ${mode==="print"?`<script>window.onload=function(){window.print();}<\/script>`:""}</body></html>`;
+}
+function printPR(p){ const w=window.open("","_blank"); if(!w) return; w.document.write(prSheetHtml(p,"print")); w.document.close(); }
+
+// "Download PDF": builds the PDF here instead of through the browser's print dialog, because printing to PDF on an
+// iPad / iPhone (and "Microsoft Print to PDF") drops the links. The sheet is drawn as a picture (so Arabic looks exactly
+// as on screen) and a real clickable link is placed over every "Open link". Libraries are in /vendor (MIT), loaded on first use.
+const loadScript=src=>new Promise((ok,bad)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return ok();
+  const sc=document.createElement("script"); sc.src=src; sc.dataset.src=src; sc.onload=()=>ok(); sc.onerror=()=>{ sc.remove(); bad(new Error("load "+src)); }; document.head.appendChild(sc); });
+async function pdfPR(p){
+  await loadScript("/vendor/html2canvas.min.js"); await loadScript("/vendor/pdf-lib.min.js");
+  const fr=document.createElement("iframe");
+  fr.setAttribute("aria-hidden","true"); fr.style.cssText="position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden";
+  document.body.appendChild(fr);
+  try{
+    await new Promise(ok=>{ fr.onload=ok; fr.srcdoc=prSheetHtml(p,"pdf"); });
+    const doc=fr.contentDocument; if(doc.fonts&&doc.fonts.ready) await doc.fonts.ready;
+    const body=doc.body, W=794, H=Math.max(body.scrollHeight,1);
+    fr.style.height=H+"px";
+    const canvas=await window.html2canvas(body,{scale:2,backgroundColor:"#ffffff",width:W,height:H,windowWidth:W,windowHeight:H,logging:false});
+    const top0=body.getBoundingClientRect().top;
+    const links=[...doc.querySelectorAll("a.lnk")].map(a=>{ const r=a.getBoundingClientRect(); return {href:a.href,x:r.left,y:r.top-top0,w:r.width,h:r.height}; });
+    const {PDFDocument,PDFName,PDFString}=window.PDFLib;
+    const pdf=await PDFDocument.create(); pdf.setTitle(p.id); pdf.setCreator("Dar El Salam IT Help Desk");
+    const PW=595.28, PH=841.89, k=PW/W, pageCss=Math.floor(PH/k), sx=canvas.width/W;
+    for(let y0=0;y0<H;y0+=pageCss){
+      const hCss=Math.min(pageCss,H-y0), slice=document.createElement("canvas");
+      slice.width=canvas.width; slice.height=Math.ceil(hCss*sx);
+      slice.getContext("2d").drawImage(canvas,0,Math.floor(y0*sx),canvas.width,slice.height,0,0,canvas.width,slice.height);
+      const img=await pdf.embedPng(slice.toDataURL("image/png"));
+      const page=pdf.addPage([PW,PH]); page.drawImage(img,{x:0,y:PH-hCss*k,width:PW,height:hCss*k});
+      const annots=links.filter(l=>l.y>=y0&&l.y<y0+hCss).map(l=>pdf.context.register(pdf.context.obj({
+        Type:"Annot",Subtype:"Link",Border:[0,0,0],
+        Rect:[l.x*k-2,PH-(l.y-y0+l.h)*k-2,(l.x+l.w)*k+2,PH-(l.y-y0)*k+2],
+        A:{Type:"Action",S:"URI",URI:PDFString.of(l.href)}})));
+      if(annots.length) page.node.set(PDFName.of("Annots"),pdf.context.obj(annots));
+    }
+    const blob=new Blob([await pdf.save()],{type:"application/pdf"}), url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download=p.id+".pdf"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  } finally { fr.remove(); }
 }
 
-function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit}){
+function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf}){
   const [rej,setRej]=useState(false), [can,setCan]=useState(false), [note,setNote]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
   const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setCan(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const cancellable=isLeadRole(role)&&["submitted","approved","ordered"].includes(p.status);
@@ -1437,6 +1482,7 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit}){
     e("div",{style:{marginTop:14}},e(ErrBox,{text:err})),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
       e("button",{onClick:()=>printPR(p),style:BS},t("print")),
+      e("button",{id:"pr-pdf",onClick:()=>onPdf(p),title:t("pr_pdf_btn"),style:BS},t("pr_pdf")),
       p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{id:"pr-resubmit",onClick:onResubmit,style:BP},t("pr_resubmit")),
       cancellable&&!rej&&(can
         ? [e("button",{key:"b",id:"pr-cancel-back",disabled:busy,onClick:()=>{setCan(false);setNote("");},style:BS},t("pr_cancel_back")),
@@ -1648,6 +1694,8 @@ function App(){
   const selStock=stockSel&&stock.find(i=>i.id===stockSel), selPR=prSel&&prs.find(p=>p.id===prSel);
   const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(msg)); return r; };
   // "Edit & resubmit" a cancelled request: a new request starting from its items (the cancelled one stays as it is).
+  const downloadPdf=async pr=>{ toast(t("pr_pdf_busy")); try{ await pdfPR(pr); }catch(x){ console.error(x); toast(t("pr_pdf_fail"),"error"); } };
+  window.__tfPrPdf=id=>{ const pr=prs.find(x=>x.id===id); if(pr) downloadPdf(pr); };   // used by the button on the print page
   const resubmitPR=src=>{ setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); };
   const savePR=async(p,submit)=>{ setABusy(true); setAErr("");
     try{ const r=await api("save-pr",{pr:p}); setPrs(r.prs); setPrEd(null); setPrSel(r.id);
@@ -1683,7 +1731,7 @@ function App(){
   else if(cur==="stock") body=e(StockView,{items:stock,onOpen:setStockSel,
     onRestock:list=>{ if(!list.length) return; setAErr(""); go("purchases");
       setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serials:"",quantity:0,min:"",notes:""}});}});
-  else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onResubmit:resubmitPR,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
+  else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onResubmit:resubmitPR,onPdf:downloadPdf,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
   else if(cur==="report") body=e(WeeklyReport,{toast,onGo:repGo});
   else if(cur==="admin") body=e(Admin,{key:adminAt?adminAt.n:0,tab0:adminAt&&adminAt.tab,q0:adminAt&&adminAt.q,setCfg,toast,onKB:setKb});
 
@@ -1724,7 +1772,7 @@ function App(){
     stockDel&&e(Confirm,{text:t("confirm_delete_item",{n:stockDel.name}),busy:aBusy,onClose:()=>setStockDel(null),onYes:async()=>{
       setABusy(true); try{ setStock(await api("delete-stock-item",{id:stockDel.id})); setStockSel(null); toast(t("toast_item_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setStockDel(null); } }}),
     selPR&&!prEd&&e(PRModal,{p:selPR,me,role,stock,onClose:()=>setPrSel(null),onAct:prAct,onEdit:()=>{setAErr("");setPrEd({item:selPR});},onDelete:()=>setPrDel(selPR.id),
-      onResubmit:()=>resubmitPR(selPR)}),
+      onResubmit:()=>resubmitPR(selPR),onPdf:downloadPdf}),
     prEd&&e(PREditor,{p0:prEd.item,stock,busy:aBusy,err:aErr,onClose:()=>setPrEd(null),onSave:savePR}),
     prDel&&e(Confirm,{text:t("confirm_delete_pr",{id:prDel}),busy:aBusy,onClose:()=>setPrDel(null),onYes:async()=>{
       setABusy(true); try{ setPrs(await api("delete-pr",{id:prDel})); setPrSel(null); toast(t("toast_pr_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setPrDel(null); } }}),

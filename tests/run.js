@@ -129,6 +129,8 @@ function serve() {
     if (u.pathname === "/__file") { const f = storedFiles.get(u.searchParams.get("path")); if (!f) { res.statusCode = 404; return res.end("not found"); }
       res.setHeader("Content-Type", f.type); if (u.searchParams.get("dl")) res.setHeader("Content-Disposition", `attachment; filename="${u.searchParams.get("dl")}"`); return res.end(f.buf); }
     if (u.pathname === "/__mails") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(mails.map(m => ({ to: m.to, subject: m.subject, text: m.text, html: m.html })))); }
+    // Static files, like Vercel: /vendor/*.js is served as is (only that folder, only .js).
+    if (/^\/vendor\/[\w.-]+\.js$/.test(u.pathname) && fs.existsSync(ROOT + u.pathname)) { res.setHeader("Content-Type", "application/javascript"); return res.end(fs.readFileSync(ROOT + u.pathname)); }
     res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(fs.readFileSync(ROOT + "/index.html"));
   }).listen(PORT);
 }
