@@ -308,7 +308,7 @@ const S = {
   confirm_delete_item:["Delete “{n}” and its history?","حذف «{n}» وسجله؟"], qty_now:["Now: {n}","الآن: {n}"],
   new_pr:["+ New purchase request","+ طلب شراء جديد"], new_pr_title:["New purchase request","طلب شراء جديد"], no_prs:["No purchase requests yet.","لا توجد طلبات شراء بعد."],
   pr_all:["All","الكل"], h_ref:["Request","الطلب"], h_items:["Items","الأصناف"], h_total:["Total (EGP)","الإجمالي (جنيه)"], h_created_by:["Created by","أنشأه"], h_date:["Date","التاريخ"],
-  pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"], pr_pdf:["Download PDF","تنزيل PDF"], pr_pdf_busy:["Preparing the PDF…","جارٍ تجهيز ملف PDF…"],
+  pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"], pr_pdf:["Download PDF","تنزيل PDF"], pr_print:["Print","طباعة"], pr_pdf_busy:["Preparing the PDF…","جارٍ تجهيز ملف PDF…"],
   pr_pdf_fail:["The PDF couldn't be made. Please refresh the page and try again.","تعذّر إنشاء ملف PDF. حدّث الصفحة وحاول مرة أخرى."],
   pr_print_link:["Open link","فتح الرابط"],
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
@@ -1331,7 +1331,7 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
   const ql=q.trim().toLowerCase();
   const rows=prs.filter(p=>(tab==="all"||p.status===tab)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
   // Compact columns so the whole table (buttons included) fits next to the menu on a laptop or iPad (~720px).
-  const cols="minmax(72px,.8fr) minmax(80px,1.4fr) minmax(40px,.4fr) minmax(80px,.9fr) minmax(112px,1fr) minmax(78px,.8fr) 146px";
+  const cols="minmax(72px,.8fr) minmax(64px,1.4fr) minmax(46px,.4fr) minmax(76px,.9fr) minmax(108px,1fr) minmax(78px,.8fr) 168px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
   const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered"].includes(p.status));
   return e("div",null,
@@ -1357,6 +1357,7 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
         e("div",{style:cell},e(PRStatus,{s:p.status})),
         e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)),
         e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap",minWidth:0}},
+          e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},"aria-label":t("pr_print")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("pr_print")),
           e("button",{className:"pr-row-pdf",onClick:ev=>{ev.stopPropagation();onPdf(p);},"aria-label":t("pr_pdf")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("pr_pdf")),
           p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
@@ -1398,6 +1399,12 @@ function prSheetHtml(p){
     <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("pr_approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
 </body></html>`;
 }
+
+// "Print": the same sheet straight to the printer, nothing saved on the device.
+function printPR(p){ const w=window.open("","_blank"); if(!w) return;
+  w.document.write(prSheetHtml(p).replace("</style>","@media print{body{width:auto;padding:0;margin:12mm}} @media screen{body{margin:0 auto}}</style>")
+    .replace("</body>","<script>window.onload=function(){window.print();}<\/script></body>"));
+  w.document.close(); }
 
 // "Download PDF": the app builds the PDF itself (printing to PDF on an iPad / iPhone or with "Microsoft Print to PDF" drops links).
 //  • the sheet is drawn as a picture, so Arabic and the layout look exactly as on screen;
@@ -1495,6 +1502,7 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
     rej&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-rej"},t("pr_reject_reason")),e("textarea",{id:"pr-rej",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
     e("div",{style:{marginTop:14}},e(ErrBox,{text:err})),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
+      e("button",{id:"pr-print",onClick:()=>printPR(p),style:BS},t("pr_print")),
       e("button",{id:"pr-pdf",onClick:()=>onPdf(p),style:BS},t("pr_pdf")),
       p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{id:"pr-resubmit",onClick:onResubmit,style:BP},t("pr_resubmit")),
       cancellable&&!rej&&(can
