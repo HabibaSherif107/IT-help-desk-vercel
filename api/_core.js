@@ -100,7 +100,7 @@ function shapeAsset(a) {
     status: a.status, purchased: dateStr(a.purchased_on), hasWarranty, warranty: hasWarranty ? dateStr(a.warranty_end) : null, notes: a.notes || "",
     specs: SPEC_TYPES.includes(a.type) || a.specs ? cleanSpecs(a.specs, "all") : null,
     // Handhelds are held by people who aren't system users: their full name, typed in English and Arabic.
-    holder: a.holder_name || a.holder_name_ar ? { en: a.holder_name || "", ar: a.holder_name_ar || "" } : null };
+    holder: a.holder_name || a.holder_name_ar ? { en: a.holder_name || "", ar: a.holder_name_ar || "", sector: a.holder_sector || "" } : null };
 }
 // A "Handheld" device type: the built-in one, or one an admin added in Lists (id or English name says "handheld").
 const isHandheldType = (settings, type) => !!type && (/^hand_?held/.test(type) || /hand\s*-?\s*held/i.test((listLabel(settings, "assetTypes", type) || {}).en || ""));

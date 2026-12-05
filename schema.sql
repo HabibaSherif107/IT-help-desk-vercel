@@ -470,3 +470,4 @@ alter table purchase_requests add column if not exists cancel_note  text;
 -- ════════════════════════════════════════════════════════════
 alter table assets add column if not exists holder_name    text;
 alter table assets add column if not exists holder_name_ar text;
+alter table assets add column if not exists holder_sector  text;   -- company sector of the typed holder (Lists → Sectors)

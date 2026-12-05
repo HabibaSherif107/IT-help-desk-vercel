@@ -242,6 +242,8 @@ module.exports = async function handler(req, res) {
         if (!hasArabic(hAr)) return fail(res, 400, "The Arabic name must be written in Arabic letters.");
       }
       const holder = !!hEn;
+      const hSector = holder ? str(a.holder && a.holder.sector, 60) : "";
+      if (hSector && !IT.inList(st, "sectors", hSector)) return fail(res, 400, "Choose a sector from the list.");
       const owner = !handheld && a.owner ? (members.some(m => m.id === a.owner && m.active !== false) ? a.owner : null) : null;
       if (!handheld && a.owner && !owner) return fail(res, 400, "That person isn't an active user.");
       const hasWarranty = !!a.hasWarranty;
@@ -252,7 +254,7 @@ module.exports = async function handler(req, res) {
       // The holder-name columns (schema.sql section 32) are only written for handhelds, or to clear them when a
       // device stops being a handheld — so saving other devices keeps working even before section 32 is run.
       const prev = body.isNew ? null : check(await supabase.from("assets").select("*").eq("id", str(a.id, 40)).maybeSingle());
-      if (handheld || (prev && (prev.holder_name || prev.holder_name_ar))) Object.assign(row, { holder_name: hEn || null, holder_name_ar: hAr || null });
+      if (handheld || (prev && (prev.holder_name || prev.holder_name_ar))) Object.assign(row, { holder_name: hEn || null, holder_name_ar: hAr || null, holder_sector: hSector || null });
       if (!row.model) return fail(res, 400, "Enter the make and model.");
       if (row.received_on && row.purchased_on && row.received_on < row.purchased_on) return fail(res, 400, "The received date can't be before the purchase date.");
       if (hasWarranty && !row.warranty_end) return fail(res, 400, "Enter when the warranty ends, or untick “Under warranty”.");
@@ -824,7 +826,9 @@ module.exports = async function handler(req, res) {
           const removed = st.lists[key].filter(o => !seen.has(o.id));
           const [table, col] = IT.LIST_USAGE[key];
           for (const r of removed) {
-            const used = (check(await supabase.from(table).select("id").eq(col, r.id)) || []).length;
+            let used = (check(await supabase.from(table).select("id").eq(col, r.id)) || []).length;
+            // A sector can also be used by a handheld's typed holder (schema.sql section 32; skipped if not run yet).
+            if (key === "sectors") { const hh = await supabase.from("assets").select("id").eq("holder_sector", r.id); if (!hh.error) used += (hh.data || []).length; }
             if (used) return fail(res, 400, `Can't delete “${r.n.en || r.n.ar}”: ${used} ${used === 1 ? "item still uses" : "items still use"} it. Change ${used === 1 ? "it" : "them"} first.`);
           }
           next[key] = out;

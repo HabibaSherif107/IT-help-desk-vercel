@@ -189,6 +189,7 @@ const S = {
   sp_ram:["RAM","الذاكرة (RAM)"], sp_ram_ph:["e.g. 8 GB","مثال: 8 جيجابايت"], sp_storage:["Storage","التخزين"], sp_storage_ph:["e.g. 256 GB SSD","مثال: 256 جيجابايت SSD"],
   sp_win11:["Windows 11 compatibility","التوافق مع ويندوز 11"], sp_win11_yes:["Compatible","متوافق"], sp_win11_no:["Not compatible","غير متوافق"], sp_win11_unk:["Not checked yet","لم يُفحص بعد"],
   sp_life:["Expected lifetime","العمر المتوقع"], sp_life_ph:["e.g. 2 more years / until 2028","مثال: سنتان إضافيتان / حتى 2028"],
+  sp_cpu_ph_hh:["e.g. Qualcomm Snapdragon 660","مثال: Qualcomm Snapdragon 660"], sp_ram_ph_hh:["e.g. 4 GB","مثال: 4 جيجابايت"], sp_storage_ph_hh:["e.g. 64 GB","مثال: 64 جيجابايت"],
   sp_battery:["Battery","البطارية"], sp_battery_ph:["e.g. 4000 mAh, holds a full shift","مثال: 4000 مللي أمبير، تكفي وردية كاملة"],
   sp_android_now:["Current Android version","إصدار أندرويد الحالي"], sp_android_now_ph:["e.g. Android 11","مثال: Android 11"],
   sp_android_up:["Upgradeable to","قابل للترقية إلى"], sp_android_up_ph:["e.g. Android 13, or “No further upgrades”","مثال: Android 13، أو «لا توجد ترقيات أخرى»"],
@@ -766,6 +767,8 @@ const isHandheld = type => !!type && (/^hand_?held/.test(type) || /hand\s*-?\s*h
 const specKind = type => type==="laptop"||type==="pc" ? "pc" : isHandheld(type) ? "handheld" : null;
 const hasSpecs = type => !!specKind(type);
 /* Who has the device: a system user (owner) or, for handhelds, a typed name in English / Arabic. */
+/* Sector of whoever has the device: the system user's sector, or the sector picked for a handheld's typed holder. */
+const secOf = a => a.owner ? (person(a.owner)||{}).sector||"" : a.holder ? a.holder.sector||"" : "";
 const holderName = a => a.holder ? (AR() ? (a.holder.ar||a.holder.en) : (a.holder.en||a.holder.ar)) : "";
 const holderNameError = h => { const en=(h&&h.en||"").trim(), ar=(h&&h.ar||"").trim(), n=v=>v.split(/\s+/).filter(Boolean).length, arab=/[\u0600-\u06FF]/;
   if(!en&&!ar) return ""; if(!en||!ar) return t("hh_err_both"); if(n(en)<3||n(ar)<3) return t("hh_err_three"); if(arab.test(en)) return t("hh_err_en"); if(!arab.test(ar)) return t("hh_err_ar"); return ""; };
@@ -782,7 +785,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const today=todayStr(), soon=soonStr(), live=assets.filter(a=>a.status!=="retired");
   const warnSoon=a=>a.status!=="retired"&&a.hasWarranty&&a.warranty&&a.warranty<soon;
   const ql=q.toLowerCase();
-  const rows=assets.filter(a=>dateOk(df,a,AF)&&(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)&&(!fp||a.empPriority===fp)&&(!fsec||(fsec==="__none"?!(a.owner&&(person(a.owner)||{}).sector):a.owner&&(person(a.owner)||{}).sector===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))&&(!q||[a.model,a.serial,L(CFG.assetTypes[a.type]),a.owner?pname(a.owner):"",...(a.holder?[a.holder.en,a.holder.ar]:[]),...(a.specs?[a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow,a.specs.androidUp]:[])].join(" ").toLowerCase().includes(ql)));
+  const rows=assets.filter(a=>dateOk(df,a,AF)&&(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)&&(!fp||a.empPriority===fp)&&(!fsec||(fsec==="__none"?!secOf(a):secOf(a)===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))&&(!q||[a.model,a.serial,L(CFG.assetTypes[a.type]),a.owner?pname(a.owner):"",...(a.holder?[a.holder.en,a.holder.ar]:[]),...(a.specs?[a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow,a.specs.androidUp]:[])].join(" ").toLowerCase().includes(ql)));
   /* Each card is a button: it applies its filter (status or warranty); clicking the active card again shows everything. */
   const pick=(k,status)=>{ const on=kpi===k; setKpi(on?"":k); setFs(on?"":(status||"")); };
   const tile=(k,status,l,v,tone)=>{ const on=kpi===k;
@@ -820,7 +823,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
             hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation}))),
           e("div",{style:cell},
             e("div",{style:{display:"flex",gap:6,alignItems:"center"}},a.owner?[e(Av,{key:"a",id:a.owner,size:22}),e("span",{key:"n",style:cell},pname(a.owner))]:a.holder?e("bdi",{className:"hh-holder",style:cell},holderName(a)):e("span",{style:{color:"#8A8583"}},a.status==="in_stock"?t("in_it_stock"):"—")),
-            (()=>{ const hp=a.owner&&person(a.owner); const bits=[hp&&hp.dept?deptName(hp.dept):"",hp&&hp.sector&&CFG.sectors[hp.sector]?L(CFG.sectors[hp.sector]):"",a.empPriority&&CFG.empPriorities[a.empPriority]?"⭐ "+L(CFG.empPriorities[a.empPriority]):"",a.location?"📍 "+L(CFG.assetLocations[a.location]||{en:a.location}):"",a.received?t("since",{d:a.received}):""].filter(Boolean);
+            (()=>{ const hp=a.owner&&person(a.owner), sc=secOf(a); const bits=[hp&&hp.dept?deptName(hp.dept):"",sc&&CFG.sectors[sc]?L(CFG.sectors[sc]):"",a.empPriority&&CFG.empPriorities[a.empPriority]?"⭐ "+L(CFG.empPriorities[a.empPriority]):"",a.location?"📍 "+L(CFG.assetLocations[a.location]||{en:a.location}):"",a.received?t("since",{d:a.received}):""].filter(Boolean);
               return bits.length?e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:3}},bits.join(" · ")):null; })()),
           e("div",{style:cell},e(AssetStatus,{s:a.status})),
           e("div",{style:{...cell,color:warrantyColor(a),fontVariantNumeric:"tabular-nums",lineHeight:1.35}},warrantyText(a),exp&&e("div",{style:{fontSize:"0.72rem"}},"("+t("expired")+")")),
@@ -835,6 +838,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
   return e(Modal,{title:e("span",null,isHandheld(a.type)?"📱 ":"💻 ",U(a.model)),onClose,w:620},
     row(t("a_type"),L(CFG.assetTypes[a.type])),row(t("status"),e(AssetStatus,{s:a.status})),
     row(t("h_holder"),a.owner?pname(a.owner):a.holder?e("span",{id:"asset-holder"},e("bdi",null,a.holder.en),e("br"),e("bdi",{dir:"rtl"},a.holder.ar)):(a.status==="in_stock"?t("in_it_stock"):"—")),
+    a.holder?row(t("sector"),e("span",{id:"asset-holder-sector"},a.holder.sector&&CFG.sectors[a.holder.sector]?L(CFG.sectors[a.holder.sector]):"—")):null,
     a.owner?row(t("emp_prio"),a.empPriority&&CFG.empPriorities[a.empPriority]?L(CFG.empPriorities[a.empPriority]):"—"):null,
     row(t("a_loc"),a.location?L(CFG.assetLocations[a.location]||{en:a.location}):"—"),
     row(t("a_serial"),a.serial||"—"),row(t("a_purchased"),a.purchased||"—"),
@@ -893,14 +897,14 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
   const [a,setA]=useState(()=>clone(a0)); const set=(k,v)=>setA(x=>({...x,[k]:v}));
   const sp={cpu:"",ram:"",storage:"",win11:"",lifetime:"",recommendation:"",battery:"",androidNow:"",androidUp:"",...(a.specs||{})};
   const kind=specKind(a.type), hh=kind==="handheld";
-  const holder={en:"",ar:"",...(a.holder||{})}, hasHolder=hh?!!(holder.en.trim()||holder.ar.trim()):!!a.owner;
+  const holder={en:"",ar:"",sector:"",...(a.holder||{})}, hasHolder=hh?!!(holder.en.trim()||holder.ar.trim()):!!a.owner;
   /* Typing a handheld holder's name works like picking a person: the device becomes "In use" if it was in stock. */
   const setHolder=(k,v)=>setA(x=>{ const h={en:"",ar:"",...(x.holder||{}),[k]:v}, any=!!(h.en.trim()||h.ar.trim());
     return {...x,holder:h,received:any?x.received:"",status:any&&x.status==="in_stock"?"in_use":x.status}; });
   const [lerr,setLerr]=useState("");
   const save=()=>{ const he=hh?holderNameError(holder):""; setLerr(he); if(he) return;
     const keys=hh?["cpu","ram","storage","battery","androidNow","androidUp","lifetime","recommendation"]:["cpu","ram","storage","win11","lifetime","recommendation"];
-    onSave({...a,owner:hh?null:a.owner,empPriority:hh?"":a.empPriority,holder:hh&&hasHolder?{en:holder.en.trim(),ar:holder.ar.trim()}:null,received:hasHolder?a.received:"",
+    onSave({...a,owner:hh?null:a.owner,empPriority:hh?"":a.empPriority,holder:hh&&hasHolder?{en:holder.en.trim(),ar:holder.ar.trim(),sector:holder.sector||""}:null,received:hasHolder?a.received:"",
       specs:kind?Object.fromEntries(keys.map(k=>[k,sp[k]])):null}); };
   const setSp=(k,v)=>setA(x=>({...x,specs:{...sp,...(x.specs||{}),[k]:v}}));
   const field=(id,label,el)=>e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:id},label),el);
@@ -915,6 +919,8 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
       hh&&field("ae-hh-en",t("hh_name_en"),e("input",{id:"ae-hh-en",dir:"ltr",lang:"en",autoComplete:"off",value:holder.en,placeholder:t("hh_name_en_ph"),onChange:ev=>setHolder("en",ev.target.value),style:IS})),
       hh&&field("ae-hh-ar",t("hh_name_ar"),e("input",{id:"ae-hh-ar",dir:"rtl",lang:"ar",autoComplete:"off",value:holder.ar,placeholder:t("hh_name_ar_ph"),onChange:ev=>setHolder("ar",ev.target.value),style:IS})),
       hh&&e("div",{id:"ae-hh-hint",style:{gridColumn:"1 / -1",fontSize:"0.78rem",color:"#8A8583",marginTop:-6}},t("hh_name_hint")),
+      hh&&field("ae-hh-sector",t("sector"),e("select",{id:"ae-hh-sector",value:holder.sector,onChange:ev=>setA(x=>({...x,holder:{en:"",ar:"",...(x.holder||{}),sector:ev.target.value}})),style:IS},
+        e("option",{value:""},t("no_sector")),Object.keys(CFG.sectors||{}).map(k=>e("option",{key:k,value:k},L(CFG.sectors[k]))))),
       !hh&&field("ae-owner",t("a_owner"),e("select",{id:"ae-owner",value:a.owner||"",onChange:ev=>{const v=ev.target.value||null;setA(x=>({...x,owner:v,received:v&&v===x.owner?x.received:"",empPriority:v?x.empPriority:"",status:v&&x.status==="in_stock"?"in_use":x.status}));},style:IS},e("option",{value:""},t("none_dash")),CFG.people.filter(p=>p.active!==false||p.id===a.owner).map(p=>e("option",{key:p.id,value:p.id},p.name)))),
       !hh&&a.owner&&field("ae-prio",t("emp_prio"),e("select",{id:"ae-prio",value:a.empPriority||"",onChange:ev=>set("empPriority",ev.target.value),style:IS},e("option",{value:""},t("emp_prio_none")),Object.keys(CFG.empPriorities||{}).map(k=>e("option",{key:k,value:k},L(CFG.empPriorities[k]))))),
       field("ae-loc",t("a_loc"),e("select",{id:"ae-loc",value:a.location||"",onChange:ev=>set("location",ev.target.value),style:IS},e("option",{value:""},t("a_loc_none")),Object.keys(CFG.assetLocations||{}).map(k=>e("option",{key:k,value:k},L(CFG.assetLocations[k]))))),
@@ -934,9 +940,9 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
     hasSpecs(a.type)&&e("fieldset",{id:"ae-specs",style:{...card,background:"#151211",padding:"12px 14px 14px",marginBottom:14,minWidth:0}},
       e("legend",{style:{fontSize:"0.85rem",fontWeight:700,padding:"0 6px"}},(hh?"📱 ":"💻 ")+t("specs")),
       e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}},
-        field("sp-cpu",t("sp_cpu"),e("input",{id:"sp-cpu",dir:"ltr",value:sp.cpu,placeholder:t("sp_cpu_ph"),onChange:ev=>setSp("cpu",ev.target.value),style:IS})),
-        field("sp-ram",t("sp_ram"),e("input",{id:"sp-ram",dir:"ltr",value:sp.ram,placeholder:t("sp_ram_ph"),onChange:ev=>setSp("ram",ev.target.value),style:IS})),
-        field("sp-storage",t("sp_storage"),e("input",{id:"sp-storage",dir:"ltr",value:sp.storage,placeholder:t("sp_storage_ph"),onChange:ev=>setSp("storage",ev.target.value),style:IS})),
+        field("sp-cpu",t("sp_cpu"),e("input",{id:"sp-cpu",dir:"ltr",value:sp.cpu,placeholder:t(hh?"sp_cpu_ph_hh":"sp_cpu_ph"),onChange:ev=>setSp("cpu",ev.target.value),style:IS})),
+        field("sp-ram",t("sp_ram"),e("input",{id:"sp-ram",dir:"ltr",value:sp.ram,placeholder:t(hh?"sp_ram_ph_hh":"sp_ram_ph"),onChange:ev=>setSp("ram",ev.target.value),style:IS})),
+        field("sp-storage",t("sp_storage"),e("input",{id:"sp-storage",dir:"ltr",value:sp.storage,placeholder:t(hh?"sp_storage_ph_hh":"sp_storage_ph"),onChange:ev=>setSp("storage",ev.target.value),style:IS})),
         hh&&field("sp-battery",t("sp_battery"),e("input",{id:"sp-battery",value:sp.battery,placeholder:t("sp_battery_ph"),onChange:ev=>setSp("battery",ev.target.value),style:IS})),
         hh&&field("sp-android-now",t("sp_android_now"),e("input",{id:"sp-android-now",dir:"ltr",value:sp.androidNow,placeholder:t("sp_android_now_ph"),onChange:ev=>setSp("androidNow",ev.target.value),style:IS})),
         hh&&field("sp-android-up",t("sp_android_up"),e("input",{id:"sp-android-up",value:sp.androidUp,placeholder:t("sp_android_up_ph"),onChange:ev=>setSp("androidUp",ev.target.value),style:IS})),

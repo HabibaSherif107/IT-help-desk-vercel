@@ -389,10 +389,17 @@ async function tests() {
   ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "أحمد محمد هاني", ar: "أحمد محمد هاني" } } })).status === 400, "English holder name must be in English letters");
   ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, holder: { en: "Ahmed Mohamed Hany", ar: "Ahmed Mohamed Hany" } } })).status === 400, "Arabic holder name must be in Arabic letters");
   r = await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...hhBase, status: "in_use", owner: P["sara@dar.test"].id, received: "2024-02-01",
-    holder: { en: "  Ahmed   Mohamed Hany ", ar: "أحمد محمد هاني" },
+    holder: { en: "  Ahmed   Mohamed Hany ", ar: "أحمد محمد هاني", sector: "chipsy" },
     specs: { cpu: "Snapdragon 660", ram: "4 GB", storage: "32 GB", battery: "3735 mAh", androidNow: "Android 10", androidUp: "Android 11", lifetime: "2 years", recommendation: "replace_1y", win11: "yes" } } });
   const hh = r.status === 200 && r.body.find(a => a.model === "Zebra TC21");
   ok(hh && hh.holder.en === "Ahmed Mohamed Hany" && hh.holder.ar === "أحمد محمد هاني" && hh.owner === null && hh.received === "2024-02-01", "handheld saved with typed holder names (no system user), received date kept");
+  ok(hh && hh.holder.sector === "chipsy", "handheld holder's sector is saved");
+  ok((await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, holder: { ...hh.holder, sector: "mars" } } })).status === 400, "unknown handheld sector refused");
+  {
+    const lists = (await call("hany@dar.test", "bootstrap")).body.lists;
+    const rr = await call("hany@dar.test", "admin-save-lists", { lists: { ...lists, sectors: lists.sectors.filter(o => o.id !== "chipsy") } });
+    ok(rr.status === 400 && /still use/.test(rr.body.error), "a sector used by a handheld holder can't be deleted from Lists");
+  }
   ok(hh && hh.specs.battery === "3735 mAh" && hh.specs.androidNow === "Android 10" && hh.specs.androidUp === "Android 11" && hh.specs.recommendation === "replace_1y" && !hh.specs.win11, "handheld specs: battery + current / upgradeable Android, no Windows 11 field");
   ok((await call("karim@dar.test", "allocate-asset", { id: hh.id, to: P["sara@dar.test"].id })).status === 400, "handhelds aren't handed over through Allocate");
   r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, holder: null, status: "in_stock" } });
