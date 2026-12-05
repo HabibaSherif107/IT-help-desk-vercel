@@ -22,14 +22,14 @@ const esc = s => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Web links inside the text are written as tokens [[link:N:ar|en]] with the addresses in `links`:
-// the formatted (HTML) email shows a short "Open link ↗" hyperlink with the site's name, the plain-text
+// the formatted (HTML) email shows a short "Open link" hyperlink with the site's name, the plain-text
 // version (for mail programs that can't show HTML) keeps the full address so it still works.
 const LINK_RE = /\[\[link:(\d+):(ar|en)\]\]/g;
 const safeUrl = u => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x : null; } catch (_) { return null; } };
 const linkText = (body, links) => String(body).replace(LINK_RE, (_, i) => { const x = safeUrl((links || [])[i]); return x ? x.href : ""; });
 const linkHtml = (html, links) => html.replace(LINK_RE, (_, i, lang) => {
   const x = safeUrl((links || [])[i]); if (!x) return "";
-  return `<a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" style="color:#F16A6F;font-weight:600;text-decoration:underline;">${lang === "ar" ? "فتح الرابط ↗" : "Open link ↗"}</a>`
+  return `<a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" style="color:#F16A6F;font-weight:600;text-decoration:underline;">${lang === "ar" ? "فتح الرابط" : "Open link"}</a>`
     + ` <span style="color:#8A8583;font-size:12px;"><bdi>${esc(x.hostname.replace(/^www\./, ""))}</bdi></span>`;
 });
 function emailHtml({ headline, body, link, linkLabel, links }) {

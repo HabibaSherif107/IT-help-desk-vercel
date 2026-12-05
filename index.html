@@ -283,7 +283,7 @@ const S = {
   sn_in_window:["Managed in the item's window (add, take out, correct).","تُدار من نافذة الصنف (إضافة، صرف، تصحيح)."],
   adj_need_n:["Enter how many units to add or take out.","أدخل عدد الوحدات المضافة أو المصروفة."],
   adj_need_why:["Please write why (e.g. “Received from supplier” or “Given to Sara”).","يُرجى كتابة السبب (مثل «استلام من المورد» أو «سُلّم إلى سارة»)."],
-  pr_order_direct:["🛒 Mark as ordered (no approval needed)","🛒 تم الطلب من المورد (لا يحتاج موافقة)"], pr_save_order:["Save & mark as ordered","حفظ وتسجيله كمطلوب"],
+  pr_order_direct:["Mark as ordered (no approval needed)","تم الطلب من المورد (لا يحتاج موافقة)"], pr_save_order:["Save & mark as ordered","حفظ وتسجيله كمطلوب"],
   reassign_team:["Reassign (your team member is away)","إعادة الإسناد (عضو فريقك غائب)"], reassign_pick:["Choose a technician…","اختر فنيًا…"], reassign_hint:["As {name}'s manager you can hand this ticket to another technician. You can't change anything else.","بصفتك مدير {name} يمكنك إسناد هذه التذكرة لفني آخر. لا يمكنك تغيير أي شيء آخر."],
   watch_only:["This ticket is with {name}. You can follow it and add internal notes for them; you can change, resolve or escalate it only once it's assigned or escalated to you.","هذه التذكرة مع {name}. يمكنك متابعتها وإضافة ملاحظات داخلية له؛ ولا يمكنك تعديلها أو حلها أو تصعيدها إلا إذا أُسندت أو صُعّدت إليك."],
   manager_short:["Manager","المدير"],
@@ -308,25 +308,24 @@ const S = {
   confirm_delete_item:["Delete “{n}” and its history?","حذف «{n}» وسجله؟"], qty_now:["Now: {n}","الآن: {n}"],
   new_pr:["+ New purchase request","+ طلب شراء جديد"], new_pr_title:["New purchase request","طلب شراء جديد"], no_prs:["No purchase requests yet.","لا توجد طلبات شراء بعد."],
   pr_all:["All","الكل"], h_ref:["Request","الطلب"], h_items:["Items","الأصناف"], h_total:["Total (EGP)","الإجمالي (جنيه)"], h_created_by:["Created by","أنشأه"], h_date:["Date","التاريخ"],
-  pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"],
-  pr_pdf_btn:["⬇ Download PDF (clickable links)","⬇ تنزيل PDF (روابط قابلة للضغط)"], pr_pdf:["⬇ PDF","⬇ PDF"], pr_pdf_busy:["Preparing the PDF…","جارٍ تجهيز ملف PDF…"],
-  pr_pdf_fail:["The PDF couldn't be made. Please refresh the page and try again.","تعذّر إنشاء ملف PDF. حدّث الصفحة وحاول مرة أخرى."], pr_pdf_reopen:["Please use ⬇ PDF in the purchase request window.","استخدم زر ⬇ PDF في نافذة طلب الشراء."],
-  pr_print_link:["Open link ↗","فتح الرابط ↗"], pr_pdf_tip:["To send it as a PDF with clickable links, use this button (printing to PDF from an iPad, iPhone or “Microsoft Print to PDF” removes links). This note isn't printed.","لإرساله كملف PDF بروابط قابلة للضغط استخدم هذا الزر (الطباعة إلى PDF من الآيباد أو الآيفون أو Microsoft Print to PDF تحذف الروابط). هذه الملاحظة لا تُطبع."],
+  pr_print_draft:["DRAFT — not submitted yet","مسودة — لم يُقدَّم بعد"], pr_print_cancelled:["CANCELLED — this request will not be purchased","ملغى — لن يتم شراء هذا الطلب"], pr_pdf:["Download PDF","تنزيل PDF"], pr_pdf_busy:["Preparing the PDF…","جارٍ تجهيز ملف PDF…"],
+  pr_pdf_fail:["The PDF couldn't be made. Please refresh the page and try again.","تعذّر إنشاء ملف PDF. حدّث الصفحة وحاول مرة أخرى."],
+  pr_print_link:["Open link","فتح الرابط"],
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
   l_unit:["Unit Price (EGP)","سعر الوحدة (جنيه)"], l_total:["Total Price (EGP)","السعر الإجمالي (جنيه)"], grand_total:["Grand Total (EGP)","الإجمالي الكلي (جنيه)"],
   l_stock:["Adds to stock item","يُضاف إلى صنف المخزون"], l_stock_none:["— New item (or same name) —","— صنف جديد (أو بنفس الاسم) —"], add_line:["+ Add line","+ إضافة سطر"], remove_line:["Remove line","حذف السطر"],
   pr_notes:["Notes / reason for the purchase","ملاحظات / سبب الشراء"], submitted_by:["Submitted by","مقدم الطلب"], pr_approved_by:["Approved by","اعتمده"], pr_rejected_by:["Rejected by","رفضه"],
-  received_by:["Received by","استلمه"], ordered_on:["Ordered on","تاريخ الطلب من المورد"], not_yet:["—","—"], pr_open_link:["Open ↗","فتح ↗"],
+  received_by:["Received by","استلمه"], ordered_on:["Ordered on","تاريخ الطلب من المورد"], not_yet:["—","—"], pr_open_link:["Open","فتح"],
   pr_save_draft:["Save draft","حفظ كمسودة"], pr_save_submit:["Save & submit for approval","حفظ وإرسال للموافقة"], pr_submit:["Submit for approval","إرسال للموافقة"],
-  pr_approve:["✓ Approve","✓ موافقة"], pr_reject:["✕ Reject","✕ رفض"], pr_reject_reason:["Reason for rejecting (sent to the requester)","سبب الرفض (يُرسل لمقدم الطلب)"],
-  pr_ordered:["Mark as ordered","تم الطلب من المورد"], pr_receive:["📦 Mark as received","📦 تم الاستلام"], pr_receive_hint:["When received, every item is added to stock as listed: a linked line adds to that stock item; any other line adds to the stock item with the same name, or becomes a new stock item.","عند الاستلام يُضاف كل صنف للمخزون كما هو: السطر المرتبط يُضاف لصنفه، وأي سطر آخر يُضاف للصنف الذي يحمل نفس الاسم أو يُنشأ كصنف جديد."],
+  pr_approve:["Approve","موافقة"], pr_reject:["Reject","رفض"], pr_reject_reason:["Reason for rejecting (sent to the requester)","سبب الرفض (يُرسل لمقدم الطلب)"],
+  pr_ordered:["Mark as ordered","تم الطلب من المورد"], pr_receive:["Mark as received","تم الاستلام"], pr_receive_hint:["When received, every item is added to stock as listed: a linked line adds to that stock item; any other line adds to the stock item with the same name, or becomes a new stock item.","عند الاستلام يُضاف كل صنف للمخزون كما هو: السطر المرتبط يُضاف لصنفه، وأي سطر آخر يُضاف للصنف الذي يحمل نفس الاسم أو يُنشأ كصنف جديد."],
   pr_self_note:["Another IT manager or an admin must approve a request you submitted.","يجب أن يعتمد الطلب مدير تقنية آخر أو مسؤول النظام لأنك من قدّمه."],
   pr_wait_note:["Waiting for the IT manager's approval. They were emailed.","بانتظار موافقة مدير التقنية، وتم إرسال بريد له."],
   print:["🖨 Print","🖨 طباعة"], signature:["Signature","التوقيع"], decision_note:["Note","ملاحظة"],
   toast_pr_saved:["Saved as draft","تم الحفظ كمسودة"], toast_pr_submitted:["Sent for approval","تم الإرسال للموافقة"], toast_pr_approved:["Approved","تمت الموافقة"],
-  pr_resubmit:["✎ Edit & resubmit","✎ تعديل وإعادة التقديم"], pr_resubmit_title:["New request from cancelled {id}","طلب جديد من الطلب الملغى {id}"],
+  pr_resubmit:["Edit & resubmit","تعديل وإعادة التقديم"], pr_resubmit_title:["New request from cancelled {id}","طلب جديد من الطلب الملغى {id}"],
   pr_resubmit_hint:["The items of {id} are copied here. Change what you need and send it; it gets a new number and {id} stays cancelled.","تم نسخ أصناف {id} هنا. عدّل ما تريد ثم أرسله؛ سيأخذ رقمًا جديدًا ويبقى {id} ملغى."],
-  pr_cancel:["⊘ Cancel request","⊘ إلغاء الطلب"], pr_cancel_go:["⊘ Cancel this request","⊘ إلغاء هذا الطلب"], pr_cancel_back:["Don't cancel","تراجع"],
+  pr_cancel:["Cancel request","إلغاء الطلب"], pr_cancel_go:["Cancel this request","إلغاء هذا الطلب"], pr_cancel_back:["Don't cancel","تراجع"],
   pr_cancel_reason:["Why is it cancelled? *","سبب الإلغاء *"], pr_cancelled_by:["Cancelled by","ألغاه"], pr_cancel_note:["Reason for cancelling","سبب الإلغاء"],
   pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
   toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"], rs_cancelled:["Cancelled","أُلغيت"],
@@ -1358,15 +1357,13 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
         e("div",{style:cell},e(PRStatus,{s:p.status})),
         e("span",{style:{...cell,color:"#8A8583",fontSize:"0.78rem"}},fmtDay(p.submitted||p.created)),
         e("span",{style:{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap",minWidth:0}},
-          e("button",{className:"pr-row-print",onClick:ev=>{ev.stopPropagation();printPR(p);},title:t("print"),"aria-label":t("print")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("print")),
-          e("button",{className:"pr-row-pdf",onClick:ev=>{ev.stopPropagation();onPdf(p);},title:t("pr_pdf_btn"),"aria-label":t("pr_pdf_btn")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("pr_pdf")),
+          e("button",{className:"pr-row-pdf",onClick:ev=>{ev.stopPropagation();onPdf(p);},"aria-label":t("pr_pdf")+" "+p.id,style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap"}},t("pr_pdf")),
           p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{className:"pr-row-resubmit",onClick:ev=>{ev.stopPropagation();onResubmit(p);},style:{...BSm,padding:"4px 9px",fontSize:"0.78rem",whiteSpace:"nowrap",background:"#E11A22",borderColor:"#E11A22",color:"#fff"}},t("pr_resubmit"))))),
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
-// The purchase-request sheet as a full HTML page. mode "print": opens the print dialog and shows an on-screen
-// "Download PDF" button; mode "pdf": a plain A4-wide page that pdfPR() turns into a PDF.
-function prSheetHtml(p,mode){
+// The purchase-request sheet as an A4-wide HTML page that pdfPR() turns into the PDF.
+function prSheetHtml(p){
   const ar=AR();
   // The product link is a short, one-line hyperlink ("Open link ↗ · amazon.eg"); the full address is only inside it.
   // (A long address printed as text wraps onto several lines, and PDF viewers then open only the first line → error.)
@@ -1389,42 +1386,49 @@ function prSheetHtml(p,mode){
     body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 18px}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
     .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
-    .tip{background:#FFF8E1;border:1px solid #F5C451;border-radius:6px;padding:8px 12px;font-size:12px;margin-bottom:14px} @media print{.tip{display:none}} tfoot td{font-weight:700;background:#f3e9e9}
+    tfoot td{font-weight:700;background:#f3e9e9}
     .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0} .banner.cx{border-color:#b91c1c;color:#b91c1c}
     .facts{margin-top:12px;font-size:13px;line-height:1.9} .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
-    .tip button{margin-inline-start:10px;background:#E11A22;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:12px}
-    a{color:#111} @media print{body{margin:12mm}} ${mode==="pdf"?"html,body{background:#fff} body{margin:0;padding:40px;width:794px;box-sizing:border-box}":""}</style></head><body>
-    ${mode==="print"?`<div class="tip">${htmlEsc(t("pr_pdf_tip"))}<button type="button" onclick="try{opener.__tfPrPdf(${htmlEsc(JSON.stringify(p.id))})}catch(e){alert(${htmlEsc(JSON.stringify(t("pr_pdf_reopen")))})}">${htmlEsc(t("pr_pdf_btn"))}</button></div>`:""}
+    a{color:#111} html,body{background:#fff} body{margin:0;padding:40px;width:794px;box-sizing:border-box}</style></head><body>
     <h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div>
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
     ${p.notes?`<div class="note"><b>${htmlEsc(t("pr_notes"))}:</b> ${htmlEsc(p.notes)}</div>`:""}
     ${stage}
     <div class="sigs">${sig(t("submitted_by"),p.submittedBy,p.submitted)}${sig(t("pr_approved_by"),decided?p.decidedBy:null,decided?p.decided:null)}</div>
-    ${mode==="print"?`<script>window.onload=function(){window.print();}<\/script>`:""}</body></html>`;
+</body></html>`;
 }
-function printPR(p){ const w=window.open("","_blank"); if(!w) return; w.document.write(prSheetHtml(p,"print")); w.document.close(); }
 
-// "Download PDF": builds the PDF here instead of through the browser's print dialog, because printing to PDF on an
-// iPad / iPhone (and "Microsoft Print to PDF") drops the links. The sheet is drawn as a picture (so Arabic looks exactly
-// as on screen) and a real clickable link is placed over every "Open link". Libraries are in /vendor (MIT), loaded on first use.
+// "Download PDF": the app builds the PDF itself (printing to PDF on an iPad / iPhone or with "Microsoft Print to PDF" drops links).
+//  • the sheet is drawn as a picture, so Arabic and the layout look exactly as on screen;
+//  • every word is also written, invisibly, exactly on top of where it appears → the text can be selected, copied and searched;
+//  • a real clickable link is placed over every "Open link".
+// Libraries and the font are in /vendor (licences in vendor/LICENSES.txt), loaded the first time someone downloads a PDF.
 const loadScript=src=>new Promise((ok,bad)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return ok();
   const sc=document.createElement("script"); sc.src=src; sc.dataset.src=src; sc.onload=()=>ok(); sc.onerror=()=>{ sc.remove(); bad(new Error("load "+src)); }; document.head.appendChild(sc); });
 async function pdfPR(p){
-  await loadScript("/vendor/html2canvas.min.js"); await loadScript("/vendor/pdf-lib.min.js");
+  await loadScript("/vendor/html2canvas.min.js"); await loadScript("/vendor/pdf-lib.min.js"); await loadScript("/vendor/fontkit.umd.min.js");
+  if(!pdfPR.font) pdfPR.font=await fetch("/vendor/DejaVuSans.ttf").then(r=>{ if(!r.ok) throw new Error("font"); return r.arrayBuffer(); });
   const fr=document.createElement("iframe");
   fr.setAttribute("aria-hidden","true"); fr.style.cssText="position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden";
   document.body.appendChild(fr);
   try{
-    await new Promise(ok=>{ fr.onload=ok; fr.srcdoc=prSheetHtml(p,"pdf"); });
+    await new Promise(ok=>{ fr.onload=ok; fr.srcdoc=prSheetHtml(p); });
     const doc=fr.contentDocument; if(doc.fonts&&doc.fonts.ready) await doc.fonts.ready;
     const body=doc.body, W=794, H=Math.max(body.scrollHeight,1);
     fr.style.height=H+"px";
     const canvas=await window.html2canvas(body,{scale:2,backgroundColor:"#ffffff",width:W,height:H,windowWidth:W,windowHeight:H,logging:false});
     const top0=body.getBoundingClientRect().top;
     const links=[...doc.querySelectorAll("a.lnk")].map(a=>{ const r=a.getBoundingClientRect(); return {href:a.href,x:r.left,y:r.top-top0,w:r.width,h:r.height}; });
-    const {PDFDocument,PDFName,PDFString}=window.PDFLib;
+    // Every word with the box it occupies on the page (for the invisible, selectable text layer).
+    const words=[], tw=doc.createTreeWalker(body,NodeFilter.SHOW_TEXT), rg=doc.createRange();
+    for(let n=tw.nextNode();n;n=tw.nextNode()){ const txt=n.nodeValue; let m; const re=/\S+/g;
+      while((m=re.exec(txt))){ rg.setStart(n,m.index); rg.setEnd(n,m.index+m[0].length); const r=rg.getClientRects()[0];
+        if(r&&r.width>0&&r.height>0) words.push({t:m[0],x:r.left,y:r.top-top0,w:r.width,h:r.height}); } }
+    const PL=window.PDFLib, {PDFDocument,PDFName,PDFString,PDFNumber,PDFOperator}=PL;
     const pdf=await PDFDocument.create(); pdf.setTitle(p.id); pdf.setCreator("Dar El Salam IT Help Desk");
+    pdf.registerFontkit(window.fontkit); const font=await pdf.embedFont(pdfPR.font,{subset:true,   // the hidden text needs no letter-joining: one glyph per letter copies back exactly
+      features:{liga:false,rlig:false,calt:false,init:false,medi:false,fina:false,isol:false,ccmp:false}});
     const PW=595.28, PH=841.89, k=PW/W, pageCss=Math.floor(PH/k), sx=canvas.width/W;
     for(let y0=0;y0<H;y0+=pageCss){
       const hCss=Math.min(pageCss,H-y0), slice=document.createElement("canvas");
@@ -1432,6 +1436,16 @@ async function pdfPR(p){
       slice.getContext("2d").drawImage(canvas,0,Math.floor(y0*sx),canvas.width,slice.height,0,0,canvas.width,slice.height);
       const img=await pdf.embedPng(slice.toDataURL("image/png"));
       const page=pdf.addPage([PW,PH]); page.drawImage(img,{x:0,y:PH-hCss*k,width:PW,height:hCss*k});
+      const fk=page.node.newFontDictionary(font.name,font.ref), ops=[];
+      for(const w of words.filter(w=>w.y>=y0&&w.y<y0+hCss)){
+        let enc, nat; const size=Math.max(4,w.h*k*0.75);
+        try{ enc=font.encodeText(w.t); nat=font.widthOfTextAtSize(w.t,size); }catch(_){ continue; }
+        if(!(nat>0)) continue;
+        ops.push(PL.beginText(),PL.setFontAndSize(fk,size),PL.setTextRenderingMode(PL.TextRenderingMode.Invisible),
+          PDFOperator.of("Tz",[PDFNumber.of(Math.max(1,(w.w*k)/nat*100))]),
+          PL.setTextMatrix(1,0,0,1,w.x*k,PH-(w.y-y0+w.h*0.8)*k),PL.showText(enc),PL.endText());
+      }
+      if(ops.length) page.pushOperators(PL.pushGraphicsState(),...ops,PL.popGraphicsState());
       const annots=links.filter(l=>l.y>=y0&&l.y<y0+hCss).map(l=>pdf.context.register(pdf.context.obj({
         Type:"Annot",Subtype:"Link",Border:[0,0,0],
         Rect:[l.x*k-2,PH-(l.y-y0+l.h)*k-2,(l.x+l.w)*k+2,PH-(l.y-y0)*k+2],
@@ -1481,14 +1495,13 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
     rej&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-rej"},t("pr_reject_reason")),e("textarea",{id:"pr-rej",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
     e("div",{style:{marginTop:14}},e(ErrBox,{text:err})),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
-      e("button",{onClick:()=>printPR(p),style:BS},t("print")),
-      e("button",{id:"pr-pdf",onClick:()=>onPdf(p),title:t("pr_pdf_btn"),style:BS},t("pr_pdf")),
+      e("button",{id:"pr-pdf",onClick:()=>onPdf(p),style:BS},t("pr_pdf")),
       p.status==="cancelled"&&(isLeadRole(role)||p.createdBy===me||p.submittedBy===me)&&e("button",{id:"pr-resubmit",onClick:onResubmit,style:BP},t("pr_resubmit")),
       cancellable&&!rej&&(can
         ? [e("button",{key:"b",id:"pr-cancel-back",disabled:busy,onClick:()=>{setCan(false);setNote("");},style:BS},t("pr_cancel_back")),
            e("button",{key:"g",id:"pr-cancel-go",disabled:busy||!note.trim(),onClick:()=>act("cancel-pr",{note},"toast_pr_cancelled"),style:{...BP,background:"#4B5563"}},t("pr_cancel_go"))]
         : e("button",{id:"pr-cancel",disabled:busy,onClick:()=>{setCan(true);setNote("");},style:{...BS,color:"#D1D5DB"}},t("pr_cancel"))),
-      prCanEdit(p,me,role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
+      prCanEdit(p,me,role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},t("delete")),
       prCanEdit(p,me,role)&&e("button",{onClick:onEdit,style:BS},t("edit")),
       /* IT managers / admins skip approval: Draft → Ordered → Received */
       prCanEdit(p,me,role)&&(isLeadRole(role)
@@ -1695,7 +1708,6 @@ function App(){
   const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(msg)); return r; };
   // "Edit & resubmit" a cancelled request: a new request starting from its items (the cancelled one stays as it is).
   const downloadPdf=async pr=>{ toast(t("pr_pdf_busy")); try{ await pdfPR(pr); }catch(x){ console.error(x); toast(t("pr_pdf_fail"),"error"); } };
-  window.__tfPrPdf=id=>{ const pr=prs.find(x=>x.id===id); if(pr) downloadPdf(pr); };   // used by the button on the print page
   const resubmitPR=src=>{ setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); };
   const savePR=async(p,submit)=>{ setABusy(true); setAErr("");
     try{ const r=await api("save-pr",{pr:p}); setPrs(r.prs); setPrEd(null); setPrSel(r.id);

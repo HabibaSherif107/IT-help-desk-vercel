@@ -129,8 +129,8 @@ function serve() {
     if (u.pathname === "/__file") { const f = storedFiles.get(u.searchParams.get("path")); if (!f) { res.statusCode = 404; return res.end("not found"); }
       res.setHeader("Content-Type", f.type); if (u.searchParams.get("dl")) res.setHeader("Content-Disposition", `attachment; filename="${u.searchParams.get("dl")}"`); return res.end(f.buf); }
     if (u.pathname === "/__mails") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(mails.map(m => ({ to: m.to, subject: m.subject, text: m.text, html: m.html })))); }
-    // Static files, like Vercel: /vendor/*.js is served as is (only that folder, only .js).
-    if (/^\/vendor\/[\w.-]+\.js$/.test(u.pathname) && fs.existsSync(ROOT + u.pathname)) { res.setHeader("Content-Type", "application/javascript"); return res.end(fs.readFileSync(ROOT + u.pathname)); }
+    // Static files, like Vercel: /vendor/*.js and *.ttf are served as is (only that folder).
+    if (/^\/vendor\/[\w.-]+\.(js|ttf)$/.test(u.pathname) && fs.existsSync(ROOT + u.pathname)) { res.setHeader("Content-Type", u.pathname.endsWith(".ttf") ? "font/ttf" : "application/javascript"); return res.end(fs.readFileSync(ROOT + u.pathname)); }
     res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(fs.readFileSync(ROOT + "/index.html"));
   }).listen(PORT);
 }
@@ -795,7 +795,7 @@ async function tests() {
   n0 = mails.length;
   await call("karim@dar.test", "submit-pr", { id: r.body.id });
   const lm = mails.slice(n0).find(m => /needs your approval/.test(m.subject));
-  ok(lm && (lm.html.match(/>Open link ↗</g) || []).length === 2 && (lm.html.match(/>فتح الرابط ↗</g) || []).length === 2, "the email shows each product link as a short “Open link ↗” (Arabic and English parts)");
+  ok(lm && (lm.html.match(/>Open link</g) || []).length === 2 && (lm.html.match(/>فتح الرابط</g) || []).length === 2, "the email shows each product link as a short “Open link” (Arabic and English parts)");
   ok(lm.html.includes('href="' + longUrl.replace(/&/g, "&amp;") + '"') && !lm.html.includes(">" + longUrl) && lm.html.includes("amazon.eg") && lm.html.includes("noon.com"), "…linking to the full address, with the shop's name next to it (the long address isn't printed)");
   ok(lm.html.includes("%D9%85%D8%A7%D9%88%D8%B3") && !/\[\[link/.test(lm.html + lm.text), "addresses with Arabic letters are encoded so they open; no placeholders left over");
   ok(lm.text.includes(longUrl), "the plain-text version keeps the full address, so it still works in mail programs that can't show formatting");
