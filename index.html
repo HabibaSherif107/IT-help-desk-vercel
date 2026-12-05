@@ -308,6 +308,7 @@ const S = {
   confirm_delete_item:["Delete “{n}” and its history?","حذف «{n}» وسجله؟"], qty_now:["Now: {n}","الآن: {n}"],
   new_pr:["+ New purchase request","+ طلب شراء جديد"], new_pr_title:["New purchase request","طلب شراء جديد"], no_prs:["No purchase requests yet.","لا توجد طلبات شراء بعد."],
   pr_all:["All","الكل"], h_ref:["Request","الطلب"], h_items:["Items","الأصناف"], h_total:["Total (EGP)","الإجمالي (جنيه)"], h_created_by:["Created by","أنشأه"], h_date:["Date","التاريخ"],
+  pr_print_link:["Open link ↗","فتح الرابط ↗"], pr_pdf_tip:["To keep the links clickable in the PDF, choose “Save as PDF” as the printer (not “Microsoft Print to PDF”). This note isn't printed.","لكي تبقى الروابط قابلة للضغط في ملف PDF، اختر «حفظ بتنسيق PDF / Save as PDF» كطابعة (وليس Microsoft Print to PDF). هذه الملاحظة لا تُطبع."],
   pr_sheet_title:["IT Purchase Request","طلب شراء - تقنية المعلومات"], l_item:["Item Name","اسم الصنف"], l_link:["Product Link","رابط المنتج"], l_qty:["Quantity","الكمية"],
   l_unit:["Unit Price (EGP)","سعر الوحدة (جنيه)"], l_total:["Total Price (EGP)","السعر الإجمالي (جنيه)"], grand_total:["Grand Total (EGP)","الإجمالي الكلي (جنيه)"],
   l_stock:["Adds to stock item","يُضاف إلى صنف المخزون"], l_stock_none:["— New item (or same name) —","— صنف جديد (أو بنفس الاسم) —"], add_line:["+ Add line","+ إضافة سطر"], remove_line:["Remove line","حذف السطر"],
@@ -1357,15 +1358,22 @@ function PRView({prs,me,role,onOpen,onNew}){
 
 function printPR(p){
   const ar=AR(), w=window.open("","_blank"); if(!w) return;
-  const lines=p.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.name)}</td><td class="ltr">${l.link?`<a href="${htmlEsc(l.link)}">${htmlEsc(l.link)}</a>`:""}</td><td class="n">${l.qty}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.total)}</td></tr>`).join("");
+  // The product link is a short, one-line hyperlink ("Open link ↗ · amazon.eg"); the full address is only inside it.
+  // (A long address printed as text wraps onto several lines, and PDF viewers then open only the first line → error.)
+  const prLink=raw=>{ let u; try{ u=new URL(String(raw).trim()); }catch(_){ return ""; } if(!/^https?:$/.test(u.protocol)) return "";
+    const host=u.hostname.replace(/^www\./,"");
+    return `<a class="lnk" href="${htmlEsc(u.href)}" target="_blank" rel="noopener noreferrer">${htmlEsc(t("pr_print_link"))}</a><div class="host"><bdi>${htmlEsc(host)}</bdi></div>`; };
+  const lines=p.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.name)}</td><td>${l.link?prLink(l.link):""}</td><td class="n">${l.qty}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.total)}</td></tr>`).join("");
   const sig=(label,id,ts)=>`<div class="sig"><div><b>${htmlEsc(label)}:</b> ${htmlEsc(id?pname(id):"")}</div><div><b>${htmlEsc(t("signature"))}:</b> ____________________</div><div><b>${htmlEsc(t("h_date"))}:</b> ${ts?htmlEsc(fmtDay(ts)):""}</div></div>`;
   const decided=p.status!=="rejected"&&p.decidedBy;
   w.document.write(`<!DOCTYPE html><html dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${htmlEsc(p.id)}</title><style>
     body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 18px}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
-    .n{text-align:end;white-space:nowrap} .ltr{direction:ltr;word-break:break-all} tfoot td{font-weight:700;background:#f3e9e9}
+    .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
+    .tip{background:#FFF8E1;border:1px solid #F5C451;border-radius:6px;padding:8px 12px;font-size:12px;margin-bottom:14px} @media print{.tip{display:none}} tfoot td{font-weight:700;background:#f3e9e9}
     .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
     a{color:#111} @media print{body{margin:12mm}}</style></head><body>
+    ${p.lines.some(l=>l.link)?`<div class="tip">${htmlEsc(t("pr_pdf_tip"))}</div>`:""}
     <h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div>
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
