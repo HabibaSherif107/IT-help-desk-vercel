@@ -446,6 +446,9 @@ async function tests() {
     const mh = (await call("hany@dar.test", "asset-history", { id: mon.id })).body;
     ok(mh[0].kind === "deleted" && mh[0].note === "Added by mistake" && mh[0].byName === "hany" && mh.some(h => h.kind === "added"), "a deleted device's history is kept, ending with who deleted it and why");
     ok((await call("sara@dar.test", "asset-history", { id: dell.id })).status === 403, "only IT can see device history");
+    const dl = (await call("karim@dar.test", "list-deleted-assets")).body;
+    ok(dl.some(d => d.id === mon.id && d.reason === "Added by mistake" && d.byName === "hany" && /Dell P24/.test(d.label)), "Deleted card: the deleted device is listed with who deleted it and why");
+    ok((await call("sara@dar.test", "list-deleted-assets")).status === 403, "only IT can list deleted devices");
     const dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
     const ed = dh.find(h => h.kind === "edited"), ret = dh.find(h => h.kind === "returned");
     ok(ed && ed.changes.some(c => c.f === "status" && c.from === "in_use" && c.to === "repair") && ed.changes.some(c => c.f === "warranty" && c.from === "2025-03-14" && c.to === "none"), "history: an edit lists each changed field, before → after");
@@ -1013,6 +1016,8 @@ async function tests() {
     const lh = (await call("karim@dar.test", "asset-history", { id: lenA })).body;
     ok(before > 0 && copied > 0 && copied === again, "old device changes are copied into the history once (re-running schema.sql adds nothing)");
     ok(lh.some(h => h.kind === "handover" && h.changes[0].to && h.changes[0].to.en === "mona") && lh.some(h => h.kind === "added" && /Added device/.test(h.note)), "copied history: old hand-overs (with names) and old log lines");
+    const od = (await call("hany@dar.test", "list-deleted-assets")).body.find(d => d.id === rl.id);
+    ok(od && od.label === "Report Laptop" && od.reason === "Report test", "a device deleted before the history existed shows its model and reason (read from the old log line)");
     await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...(await call("karim@dar.test", "list-assets")).body.find(a => a.id === lenA), notes: "after copy" } });
     await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
     ok((await pool.query("select count(*)::int n from asset_history")).rows[0].n === again + 1, "once new history exists, later log lines aren't copied again");

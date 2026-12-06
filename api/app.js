@@ -365,6 +365,24 @@ module.exports = async function handler(req, res) {
       const rows = check(await supabase.from("assets").select("*").order("id")) || [];
       return res.status(200).json(rows.map(IT.shapeAsset));
     }
+    // Deleted devices (IT only): from the device history (schema.sql section 33); empty until it's run.
+    if (action === "list-deleted-assets") {
+      if (!isIT(role)) return fail(res, 403, "Only IT can see deleted devices.");
+      const h = await supabase.from("asset_history").select("*").eq("kind", "deleted");
+      if (h.error) return res.status(200).json([]);
+      const live = new Set((check(await supabase.from("assets").select("id")) || []).map(x => x.id));
+      const seen = new Set();
+      return res.status(200).json((h.data || []).sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
+        .filter(r => !live.has(r.asset_id) && !seen.has(r.asset_id) && seen.add(r.asset_id))
+        .map(r => {
+          // Rows copied from the old log only have its sentence: "Deleted device AS-1 · Dell P24[ — reason: …]".
+          const old = !r.asset_label && /^Deleted device /.test(r.note || "");
+          const m = old ? (r.note.match(/^Deleted device \S+ · (.*?)(?: — reason: ([\s\S]*))?$/) || []) : [];
+          const mAr = old ? ((r.note_ar || "").match(/ — السبب: ([\s\S]*)$/) || []) : [];
+          return { id: r.asset_id, label: old ? (m[1] || "") : (r.asset_label || ""), reason: old ? (m[2] || "") : (r.note || ""), reasonAr: old ? (mAr[1] || "") : (r.note_ar || ""),
+            by: r.actor_id, byName: r.actor_name || "", ts: new Date(r.created_at).getTime() };
+        }));
+    }
     if (action === "asset-history") {
       if (!isIT(role)) return fail(res, 403, "Only IT can see device history.");
       const id = str(body.id, 40);

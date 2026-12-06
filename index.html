@@ -213,7 +213,10 @@ const S = {
   del_dev_reason_ph:["e.g. Added by mistake / duplicate of LT-0142","مثال: أُضيف بالخطأ / مكرر للجهاز LT-0142"],
   del_dev_hint:["Only admins can delete devices. Its history is kept. If the device still exists, set it to Retired instead.","حذف الأجهزة للمسؤولين فقط. يُحتفظ بسجل الجهاز. إن كان الجهاز ما زال موجودًا فاجعل حالته «خارج الخدمة» بدلًا من ذلك."],
   del_dev_need:["Write the reason (at least 3 letters).","اكتب السبب (3 أحرف على الأقل)."],
-  retired_kpi:["Retired","خارج الخدمة"],
+  retired_kpi:["Retired","خارج الخدمة"], deleted_kpi:["Deleted","محذوفة"],
+  del_list_none:["No deleted devices.","لا توجد أجهزة محذوفة."], del_by_on:["Deleted by {p} · {d}","حذفه {p} · {d}"], del_reason:["Reason","السبب"],
+  del_list_hint:["Deleted devices can't be restored; open one to see its full history.","لا يمكن استرجاع الأجهزة المحذوفة؛ افتح أيًا منها لرؤية سجله الكامل."],
+  del_dev_window:["Deleted device {id}","جهاز محذوف {id}"],
   kpi_filter_hint:["Click to show only these devices; click again to show all.","اضغط لعرض هذه الأجهزة فقط، واضغط مرة أخرى لعرض الكل."],
   sp_rec_hh_keep:["Keep","الإبقاء عليه"], sp_rec_hh_replace_1y:["Replace within a year","الاستبدال خلال سنة"], sp_rec_hh_retire:["Retire","إخراجه من الخدمة"],
   sp_rec:["Recommendation","التوصية"], sp_rec_none:["— Not decided yet —","— لم يُحدد بعد —"],
@@ -650,7 +653,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
         files.push(await api("upload-attachment",{id:tk.id,name:f.name,type:f.type||"application/octet-stream",data:await toB64(f)})); }
       if(await run("reply",{text:reply.trim(),internal:agent&&(internal||(watchOnly&&!mine)),attachments:files},internal?t("toast_note"):t("toast_reply"))){ setReply(""); setAtt([]); } }
     catch(x){ toast(x.message,"error"); } finally{ setUploading(false); } };
-  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.84rem"}},e("span",{style:{color:"#8A8583"}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
+  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.84rem"}},e("span",{style:{color:"#8A8583"}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},typeof v==="string"||typeof v==="number"?e("bdi",null,v):v));
   const ap=tk.approval, canDecide=ap&&ap.state==="pending"&&(ap.by===me||isLeadRole(role))&&!(mine&&!isLeadRole(role));
   const canReply=(agent||mine)&&!["Closed","Rejected"].includes(tk.status);
   const winBtn={background:"none",border:"none",color:"#8A8583",fontSize:"1.05rem",padding:"2px 6px",lineHeight:1};
@@ -795,6 +798,9 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   /* Filters: type, names (several at once), department, sector, location, recommendation. The cards set the status. */
   const [ft,setFt]=useState(""), [fs,setFs]=useState(""), [fl,setFl]=useState(""), [fd,setFd]=useState(""), [fsec,setFsec]=useState(""), [fr,setFr]=useState("");
   const [names,setNames]=useState([]), [nq,setNq]=useState("");
+  /* Deleted devices (kept in the device history): listed by the "Deleted" card; each opens its history. */
+  const [deleted,setDeleted]=useState([]), [delSel,setDelSel]=useState(null);
+  useEffect(()=>{ api("list-deleted-assets").then(setDeleted).catch(()=>setDeleted([])); },[assets.length]);
   /* Clicking a card at the top filters the list: "live" = devices in service, "warranty" = warranty ends soon / expired. */
   const [kpi,setKpi]=useState("");
   const today=todayStr(), soon=soonStr(), live=assets.filter(a=>a.status!=="retired");
@@ -821,10 +827,11 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const warnN=live.filter(warnSoon).length;
   const cell={minWidth:0,overflowWrap:"anywhere"};
   return e("div",null,
-    e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:12,marginBottom:16}},
+    e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(118px,1fr))",gap:12,marginBottom:16}},
       tile("live","",t("total_devices"),live.length),tile("in_use","in_use",t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
       tile("repair","repair",t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null),
-      tile("retired","retired",t("retired_kpi"),assets.filter(a=>a.status==="retired").length,"#94A3B8")),
+      tile("retired","retired",t("retired_kpi"),assets.filter(a=>a.status==="retired").length,"#94A3B8"),
+      tile("deleted","__deleted",t("deleted_kpi"),deleted.length,"#EF4444")),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
       e("select",{id:"as-type","aria-label":t("all_types"),value:ft,onChange:ev=>setFt(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
       e("select",{id:"as-dept","aria-label":t("all_depts"),value:fd,onChange:ev=>setFd(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_depts")),Object.keys(CFG.depts).map(k=>e("option",{key:k,value:k},deptName(k))),e("option",{value:"__none"},t("no_dept_holder"))),
@@ -845,16 +852,25 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
           style:{flex:"1 1 180px",minWidth:120,background:"none",border:"none",outline:"none",color:"inherit",fontSize:"0.9rem",padding:"4px 2px"}}),
         e("datalist",{id:"as-names-list"},known.map(n=>e("option",{key:n,value:n})))),
       e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:4}},t("as_names_hint"))),
+    kpi==="deleted"?(()=>{ const dl=deleted.filter(d=>!terms.length||[d.id,d.label,d.reason].some(n=>terms.some(q=>(n||"").toLowerCase().includes(q))));
+      return e("div",{id:"deleted-list"},
+        e("p",{style:{fontSize:"0.8rem",color:"#8A8583",marginBottom:8}},t("del_list_hint")),
+        !dl.length?e(Empty,{text:t("del_list_none")}):dl.map((d,i)=>e("button",{key:d.id,className:"hov del-row",onClick:()=>setDelSel(d),
+          style:{display:"grid",gridTemplateColumns:"minmax(160px,1.3fr) minmax(160px,1fr) minmax(160px,1.4fr)",gap:14,width:"100%",textAlign:"start",color:"inherit",border:"none",padding:"12px 14px",background:i%2?"#181514":"#1A1717",fontSize:"0.85rem",alignItems:"center"}},
+          e("div",{style:{minWidth:0,overflowWrap:"anywhere"}},e("div",{style:{fontWeight:600}},e("bdi",null,d.label||d.id)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},e("bdi",null,d.id))),
+          e("div",{style:{fontSize:"0.78rem",color:"#8A8583",minWidth:0}},t("del_by_on",{p:d.byName||(d.by?pname(d.by):"—"),d:fmtDate(d.ts)})),
+          e("div",{className:"tf-ut",dir:"auto",style:{minWidth:0,overflowWrap:"anywhere",color:"#C9C6C4"}},(AR()&&d.reasonAr)||d.reason||"—"))),
+        delSel&&e(DeletedDeviceModal,{d:delSel,onClose:()=>setDelSel(null)})); })():
     !assets.length?e(Empty,{text:t("no_assets")}):
     e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:640}},
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_device"),t("h_holder"),t("status"),t("h_warranty"),t("h_tickets")].map((h,i)=>e("span",{key:i,style:cell},h))),
       rows.map((a,i)=>{ const mine=tickets.filter(x=>x.asset===a.id), open=mine.filter(isOpen).length; const exp=a.hasWarranty&&a.warranty&&a.warranty<today;
         return e("button",{key:a.id,className:"hov",onClick:()=>onOpenAsset(a.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:i%2?"#181514":"#1A1717",fontSize:"0.85rem",opacity:a.status==="retired"?.55:1}},
-          e("div",{style:cell},e("div",{style:{fontWeight:600}},U(a.model)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).join(" · ")),
+          e("div",{style:cell},e("div",{style:{fontWeight:600}},U(a.model)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",typeof x==="string"?e("bdi",null,x):x))),
             a.specs&&specKind(a.type)==="handheld"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.androidNow)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
-              [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?a.specs.androidNow+(a.specs.androidUp?" → "+a.specs.androidUp:""):""].filter(Boolean).join(" · ")),
+              [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?a.specs.androidNow+(a.specs.androidUp?" → "+a.specs.androidUp:""):""].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",e("bdi",null,x)))),
             a.specs&&specKind(a.type)==="pc"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
-              [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).join(" · "),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
+              [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",e("bdi",null,x))),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
             hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation,type:a.type}))),
           e("div",{style:cell},
             e("div",{style:{display:"flex",gap:6,alignItems:"center"}},a.owner?[e(Av,{key:"a",id:a.owner,size:22}),e("span",{key:"n",style:cell},pname(a.owner))]:a.holder?e("bdi",{className:"hh-holder",style:cell},holderName(a)):e("span",{style:{color:"#8A8583"}},a.status==="in_stock"?t("in_it_stock"):"—")),
@@ -905,11 +921,22 @@ function DeleteDeviceModal({id,busy,onClose,onYes}){
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:onClose,style:BS},t("cancel")),
       e("button",{id:"del-dev-go",disabled:busy,onClick:()=>{ if(reason.trim().length<3){ setErr(t("del_dev_need")); return; } onYes(reason.trim()); },style:{...BP,background:"#B91C1C"}},t("delete"))));
 }
+function DeletedDeviceModal({d,onClose}){
+  const [hist,setHist]=useState(null);
+  useEffect(()=>{ api("asset-history",{id:d.id}).then(setHist).catch(()=>setHist([])); },[d.id]);
+  useEffect(()=>{ const k=ev=>{ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); onClose(); } }; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true); },[onClose]);
+  return e(Modal,{title:e("span",null,"🗑 ",t("del_dev_window",{id:d.id})),onClose,w:620},
+    e("div",{style:{fontSize:"0.9rem",fontWeight:600,marginBottom:4}},e("bdi",null,d.label||d.id)),
+    e("div",{style:{fontSize:"0.8rem",color:"#8A8583",marginBottom:4}},t("del_by_on",{p:d.byName||(d.by?pname(d.by):"—"),d:fmtDate(d.ts)})),
+    e("div",{style:{fontSize:"0.85rem",marginBottom:12}},e("span",{style:{color:"#8A8583"}},t("del_reason")+": "),e("bdi",{className:"tf-ut"},(AR()&&d.reasonAr)||d.reason||"—")),
+    e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"10px 0 6px"}},t("dev_history")),
+    e(DeviceHistory,{hist,type:null}));
+}
 function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAllocate}){
   const [hist,setHist]=useState(null);
   useEffect(()=>{ api("asset-history",{id:a.id}).then(setHist).catch(()=>setHist([])); },[a.id,a.owner,JSON.stringify(a)]);
   const mine=tickets.filter(x=>x.asset===a.id).sort((x,y)=>y.created-x.created), exp=a.hasWarranty&&a.warranty&&a.warranty<todayStr();
-  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
+  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},typeof v==="string"||typeof v==="number"?e("bdi",null,v):v));
   return e(Modal,{title:e("span",null,isHandheld(a.type)?"📱 ":"💻 ",U(a.model)),onClose,w:620},
     row(t("a_type"),L(CFG.assetTypes[a.type])),row(t("status"),e(AssetStatus,{s:a.status})),
     row(t("h_holder"),a.owner?pname(a.owner):a.holder?e("span",{id:"asset-holder"},e("bdi",null,a.holder.en),e("br"),e("bdi",{dir:"rtl"},a.holder.ar)):(a.status==="in_stock"?t("in_it_stock"):"—")),
@@ -1384,7 +1411,7 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
   const sns=it.serials||[], noSn=it.quantity-sns.length;
   const snList=txt=>txt.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
   const toggleOut=id=>setOutIds(x=>{ const next=x.includes(id)?x.filter(y=>y!==id):[...x,id]; if((parseInt(n,10)||0)<next.length) setN(String(next.length)); return next; });
-  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},v));
+  const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},typeof v==="string"||typeof v==="number"?e("bdi",null,v):v));
   const save=async()=>{
     /* Say what's missing instead of a greyed-out button */
     if(!(parseInt(n,10)>0)){ setErr(t("adj_need_n")); const el=document.getElementById("adj-n"); if(el) el.focus(); return; }
@@ -1804,7 +1831,7 @@ function App(){
   useEffect(()=>{ load(); },[load]);
   /* Refresh the ticket list every minute while the tab is visible. */
   useEffect(()=>{ if(phase!=="ready") return; const i=setInterval(()=>{ if(document.visibilityState==="visible") api("list-tickets").then(setTickets).catch(()=>{}); tick(x=>x+1); },60000); return()=>clearInterval(i); },[phase]);
-  useEffect(()=>{ const k=ev=>{ if(ev.key!=="Escape") return; if(kb) setKb(null); else if(newT) setNewT(null); else if(assetAlloc) setAssetAlloc(null); else if(assetEd) setAssetEd(null); else if(assetSel) setAssetSel(null); else if(stockEd) setStockEd(null); else if(stockSel) setStockSel(null); else if(prEd) setPrEd(null); else if(prSel) setPrSel(null); else setSel(null); }; window.addEventListener("keydown",k); return()=>window.removeEventListener("keydown",k); },[kb,newT,assetAlloc,assetEd,assetSel,stockEd,stockSel,prEd,prSel]);
+  useEffect(()=>{ const k=ev=>{ if(ev.key!=="Escape") return; if(kb) setKb(null); else if(newT) setNewT(null); else if(assetDel) setAssetDel(null); else if(assetAlloc) setAssetAlloc(null); else if(assetEd) setAssetEd(null); else if(assetSel) setAssetSel(null); else if(stockEd) setStockEd(null); else if(stockSel) setStockSel(null); else if(prEd) setPrEd(null); else if(prSel) setPrSel(null); else setSel(null); }; window.addEventListener("keydown",k); return()=>window.removeEventListener("keydown",k); },[kb,newT,assetDel,assetAlloc,assetEd,assetSel,stockEd,stockSel,prEd,prSel]);
   const switchView=r=>{ setViewAs(r); setView(null); setSel(null); setAssetSel(null); setStockSel(null); setPrSel(null); setNav(false); load(); };
   const toggleLang=()=>{ LANG=LANG==="ar"?"en":"ar"; try{localStorage.setItem("ithd_lang",LANG);}catch(_){} applyDir(); setLangS(LANG); };
   const langBtn=e("button",{id:"lang-btn",onClick:toggleLang,style:{...BSm,display:"inline-flex",gap:6,alignItems:"center",whiteSpace:"nowrap"}},"🌐 "+t("lang_btn"));
