@@ -203,6 +203,7 @@ const S = {
   hh_received_need:["Type the holder's name first.","اكتب اسم المُسلَّم إليه أولًا."],
   hh_alloc_hint:["To hand over a handheld, edit it and type the new holder's name.","لتسليم جهاز محمول باليد، عدّله واكتب اسم المُستلم الجديد."],
   kpi_filter_hint:["Click to show only these devices; click again to show all.","اضغط لعرض هذه الأجهزة فقط، واضغط مرة أخرى لعرض الكل."],
+  sp_rec_hh_keep:["Keep","الإبقاء عليه"], sp_rec_hh_replace_1y:["Replace within a year","الاستبدال خلال سنة"], sp_rec_hh_retire:["Retire","إخراجه من الخدمة"],
   sp_rec:["Recommendation","التوصية"], sp_rec_none:["— Not decided yet —","— لم يُحدد بعد —"],
   sp_rec_keep:["Keep and upgrade SSD/RAM if needed","الإبقاء عليه وترقية SSD/الذاكرة عند الحاجة"], sp_rec_replace_1y:["Replace within 1 year","الاستبدال خلال سنة"], sp_rec_retire:["Retire immediately","إخراجه من الخدمة فورًا"],
   a_loc:["Location","الموقع"], a_loc_none:["— Choose location —","— اختر الموقع —"], all_locations:["All locations","كل المواقع"],
@@ -773,7 +774,9 @@ const holderName = a => a.holder ? (AR() ? (a.holder.ar||a.holder.en) : (a.holde
 const holderNameError = h => { const en=(h&&h.en||"").trim(), ar=(h&&h.ar||"").trim(), n=v=>v.split(/\s+/).filter(Boolean).length, arab=/[\u0600-\u06FF]/;
   if(!en&&!ar) return ""; if(!en||!ar) return t("hh_err_both"); if(n(en)<3||n(ar)<3) return t("hh_err_three"); if(arab.test(en)) return t("hh_err_en"); if(!arab.test(ar)) return t("hh_err_ar"); return ""; };
 const SPEC_RECS = [["keep","#34D399"],["replace_1y","#F59E0B"],["retire","#EF4444"]];
-function RecPill({r}){ const x=SPEC_RECS.find(([k])=>k===r); return x?e(Pill,{c:x[1]},t("sp_rec_"+r)):e("span",{style:{color:"#8A8583"}},"—"); }
+/* Handhelds use the short wording (Keep / Replace within a year / Retire); laptops & PCs keep theirs. Same stored values. */
+const recLabel = (type,r) => t((isHandheld(type)?"sp_rec_hh_":"sp_rec_")+r);
+function RecPill({r,type}){ const x=SPEC_RECS.find(([k])=>k===r); return x?e(Pill,{c:x[1]},recLabel(type,r)):e("span",{style:{color:"#8A8583"}},"—"); }
 const warrantyText = a => !a.hasWarranty ? t("no_warranty") : (a.warranty||"—");
 const warrantyColor = a => !a.hasWarranty||!a.warranty ? "#6B6563" : a.warranty<todayStr() ? "#EF4444" : a.warranty<soonStr() ? "#F59E0B" : "#C9C6C4";
 function Assets({assets,tickets,onOpenAsset,onAdd}){
@@ -820,7 +823,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
               [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?a.specs.androidNow+(a.specs.androidUp?" → "+a.specs.androidUp:""):""].filter(Boolean).join(" · ")),
             a.specs&&specKind(a.type)==="pc"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
               [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).join(" · "),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
-            hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation}))),
+            hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation,type:a.type}))),
           e("div",{style:cell},
             e("div",{style:{display:"flex",gap:6,alignItems:"center"}},a.owner?[e(Av,{key:"a",id:a.owner,size:22}),e("span",{key:"n",style:cell},pname(a.owner))]:a.holder?e("bdi",{className:"hh-holder",style:cell},holderName(a)):e("span",{style:{color:"#8A8583"}},a.status==="in_stock"?t("in_it_stock"):"—")),
             (()=>{ const hp=a.owner&&person(a.owner), sc=secOf(a); const bits=[hp&&hp.dept?deptName(hp.dept):"",sc&&CFG.sectors[sc]?L(CFG.sectors[sc]):"",a.empPriority&&CFG.empPriorities[a.empPriority]?"⭐ "+L(CFG.empPriorities[a.empPriority]):"",a.location?"📍 "+L(CFG.assetLocations[a.location]||{en:a.location}):"",a.received?t("since",{d:a.received}):""].filter(Boolean);
@@ -850,7 +853,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
       row(t("sp_cpu"),a.specs.cpu||"—"),row(t("sp_ram"),a.specs.ram||"—"),row(t("sp_storage"),a.specs.storage||"—"),
       specKind(a.type)==="handheld"?[row(t("sp_battery"),a.specs.battery||"—"),row(t("sp_android_now"),a.specs.androidNow||"—"),row(t("sp_android_up"),a.specs.androidUp||"—")].map((x,i)=>e(React.Fragment,{key:i},x)):
       row(t("sp_win11"),a.specs.win11==="yes"?e(Pill,{c:"#34D399"},t("sp_win11_yes")):a.specs.win11==="no"?e(Pill,{c:"#EF4444"},t("sp_win11_no")):e("span",{style:{color:"#8A8583"}},t("sp_win11_unk"))),
-      row(t("sp_life"),a.specs.lifetime||"—"),row(t("sp_rec"),e(RecPill,{r:a.specs.recommendation}))),
+      row(t("sp_life"),a.specs.lifetime||"—"),row(t("sp_rec"),e(RecPill,{r:a.specs.recommendation,type:a.type}))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("alloc_history")),
     hist==null?e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…"):!hist.length?e("div",{style:{color:"#6B6563",fontSize:"0.85rem"}},t("alloc_none")):
       e("div",{id:"alloc-history",style:{maxHeight:180,overflowY:"auto"}},hist.map((h,i)=>e("div",{key:i,style:{display:"flex",gap:10,flexWrap:"wrap",alignItems:"baseline",padding:"6px 2px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem"}},
@@ -950,7 +953,7 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
           e("option",{value:""},t("sp_win11_unk")),e("option",{value:"yes"},t("sp_win11_yes")),e("option",{value:"no"},t("sp_win11_no")))),
         field("sp-life",t("sp_life"),e("input",{id:"sp-life",value:sp.lifetime,placeholder:t("sp_life_ph"),onChange:ev=>setSp("lifetime",ev.target.value),style:IS}))),
       e("div",{style:{marginTop:14}},field("sp-rec",t("sp_rec"),e("select",{id:"sp-rec",value:sp.recommendation,onChange:ev=>setSp("recommendation",ev.target.value),style:IS},
-        e("option",{value:""},t("sp_rec_none")),SPEC_RECS.map(([k])=>e("option",{key:k,value:k},t("sp_rec_"+k))))))),
+        e("option",{value:""},t("sp_rec_none")),SPEC_RECS.map(([k])=>e("option",{key:k,value:k},recLabel(a.type,k))))))),
     e("div",{style:{marginBottom:14}},field("ae-notes",t("a_notes"),e("textarea",{id:"ae-notes",rows:2,value:a.notes,onChange:ev=>set("notes",ev.target.value),style:{...IS,resize:"vertical"}}))),
     e(ErrBox,{text:lerr||err}),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"ae-save",disabled:busy,onClick:save,style:BP},busy?t("saving"):t("save"))));
