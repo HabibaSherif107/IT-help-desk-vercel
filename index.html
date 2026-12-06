@@ -214,7 +214,7 @@ const S = {
   del_dev_hint:["Only admins can delete devices. Its history is kept. If the device still exists, set it to Retired instead.","حذف الأجهزة للمسؤولين فقط. يُحتفظ بسجل الجهاز. إن كان الجهاز ما زال موجودًا فاجعل حالته «خارج الخدمة» بدلًا من ذلك."],
   del_dev_need:["Write the reason (at least 3 letters).","اكتب السبب (3 أحرف على الأقل)."],
   retired_kpi:["Retired","خارج الخدمة"],
-  hk_ticket:["Ticket","تذكرة"], rep_open_dev:["Open device {id}","فتح الجهاز {id}"],
+  rep_open_dev:["Open device {id}","فتح الجهاز {id}"],
   mv_link:["Link to device","ربط بجهاز"], mv_link_title:["Link to a device","ربط بجهاز"], mv_link_hint:["Which device did these {n} × {i} go into / with? It's added to that device's history at the date it was taken out.","في أي جهاز صُرفت هذه الكمية ({n} × {i})؟ ستُضاف إلى سجل ذلك الجهاز بتاريخ صرفها."],
   mv_link_need:["Choose the device.","اختر الجهاز."], toast_linked:["Linked to the device","تم الربط بالجهاز"],
   sd_dev_lbl:["Going into / with a device (optional)","إلى / مع جهاز (اختياري)"], sd_dev_ph:["Search model, serial number or holder…","ابحث بالطراز أو الرقم التسلسلي أو المُسلَّم إليه…"],
@@ -914,8 +914,8 @@ function histVal(f,v,type){
   if(f==="spec.recommendation") return recLabel(type,v); if(f==="spec.win11") return v==="yes"?t("sp_win11_yes"):v==="no"?t("sp_win11_no"):v;
   return String(v);
 }
-const HK_COLOR={ticket:"#F472B6",part_out:"#A78BFA",part_back:"#A78BFA",added:"#38BDF8",handover:"#34D399",returned:"#94A3B8",edited:"#C9C6C4",retired:"#F59E0B",deleted:"#EF4444",legacy:"#8A8583"};
-function DeviceHistory({hist,type,onOpenTicket}){
+const HK_COLOR={part_out:"#A78BFA",part_back:"#A78BFA",added:"#38BDF8",handover:"#34D399",returned:"#94A3B8",edited:"#C9C6C4",retired:"#F59E0B",deleted:"#EF4444",legacy:"#8A8583"};
+function DeviceHistory({hist,type}){
   if(hist==null) return e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…");
   if(!hist.length) return e("div",{style:{color:"#6B6563",fontSize:"0.85rem"}},t("dev_history_none"));
   return e("ol",{id:"dev-history",style:{listStyle:"none",margin:0,padding:0,maxHeight:260,overflowY:"auto"}},hist.map((h,i)=>{
@@ -923,8 +923,6 @@ function DeviceHistory({hist,type,onOpenTicket}){
     return e("li",{key:i,className:"dev-h-row",style:{padding:"8px 2px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem",borderInlineStart:"3px solid "+(HK_COLOR[h.kind]||"#8A8583"),paddingInlineStart:10}},
       e("div",{style:{display:"flex",gap:8,flexWrap:"wrap",alignItems:"baseline"}},
         e("b",{className:"dev-h-kind"},t("hk_"+h.kind)),
-        h.kind==="ticket"&&h.ticket&&e("button",{className:"dev-h-tk",onClick:()=>onOpenTicket&&onOpenTicket(h.ticket.id),disabled:!onOpenTicket,style:{background:"none",border:"none",color:"#93C5FD",cursor:onOpenTicket?"pointer":"default",padding:0,fontSize:"0.83rem",textDecoration:onOpenTicket?"underline":"none",textAlign:"start",minWidth:0,overflowWrap:"anywhere"}},
-          e("bdi",null,h.ticket.id)," · ",e("bdi",{className:"tf-ut"},h.ticket.title)),
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem",marginInlineStart:"auto"}},[who?e("bdi",{key:"w"},who):null,who?" · ":"",fmtDate(h.ts)])),
       h.changes.length>0&&e("ul",{style:{listStyle:"none",margin:"4px 0 0",padding:0}},h.changes.map((c,j)=>e("li",{key:j,style:{color:"#C9C6C4",overflowWrap:"anywhere"}},
         e("span",{style:{color:"#8A8583"}},t(HF_LABEL[c.f]||c.f)+": "),
@@ -1019,7 +1017,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
       row(t("sp_win11"),a.specs.win11==="yes"?e(Pill,{c:"#34D399"},t("sp_win11_yes")):a.specs.win11==="no"?e(Pill,{c:"#EF4444"},t("sp_win11_no")):e("span",{style:{color:"#8A8583"}},t("sp_win11_unk"))),
       row(t("sp_life"),a.specs.lifetime||"—"),row(t("sp_rec"),e(RecPill,{r:a.specs.recommendation,type:a.type}))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("dev_history")),
-    e(DeviceHistory,{hist,type:a.type,onOpenTicket}),
+    e(DeviceHistory,{hist,type:a.type}),
     CFG.stockLinks&&e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("parts_title")),
     CFG.stockLinks&&e(DeviceParts,{a,rev,onOpenStock,onReturn:onReturnPart}),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 8px"}},t("device_tickets")),

@@ -388,26 +388,16 @@ module.exports = async function handler(req, res) {
     if (action === "asset-history") {
       if (!isIT(role)) return fail(res, 403, "Only IT can see device history.");
       const id = str(body.id, 40);
-      // Tickets about this device join the timeline (opened, status changes, resolved, closed, reopened) — read live, so old tickets show too.
-      const tks = check(await supabase.from("tickets").select("id, title").eq("asset_id", id)) || [];
-      const tev = tks.length ? (check(await supabase.from("ticket_events").select("*").in("ticket_id", tks.map(x => x.id))) || []) : [];
-      const TK_TYPES = ["created", "status", "resolved", "closed", "reopened"];
-      const tLines = tev.filter(x => TK_TYPES.includes(x.type)).map(x => {
-        let d = null; try { d = JSON.parse(x.detail); } catch (_) {}
-        const text = x.type === "created" ? { en: "Ticket opened", ar: "فُتحت التذكرة" } : d && typeof d === "object" ? { en: d.en || "", ar: d.ar || d.en || "" } : { en: String(x.detail || x.type), ar: String(x.detail || x.type) };
-        const tk = tks.find(y => y.id === x.ticket_id) || {};
-        return { kind: "ticket", ticket: { id: tk.id, title: tk.title || "" }, changes: [], note: text.en, noteAr: text.ar, by: x.actor_id, byName: "", ts: new Date(x.created_at).getTime() };
-      });
       const byTime = (x, y) => y.ts - x.ts || (x.kind === "added") - (y.kind === "added");
       const h = await supabase.from("asset_history").select("*").eq("asset_id", id);
       if (!h.error) return res.status(200).json([...(h.data || [])
-        .map(r => ({ kind: r.kind, changes: Array.isArray(r.changes) ? r.changes : [], note: r.note || "", noteAr: r.note_ar || "", by: r.actor_id, byName: r.actor_name || "", ts: new Date(r.created_at).getTime() })), ...tLines].sort(byTime));
+        .map(r => ({ kind: r.kind, changes: Array.isArray(r.changes) ? r.changes : [], note: r.note || "", noteAr: r.note_ar || "", by: r.actor_id, byName: r.actor_name || "", ts: new Date(r.created_at).getTime() }))].sort(byTime));
       // Before section 33 is run: the old hand-over list, in the same shape.
       const members = await IT.loadUsers(), nm = uid => { const m = uid && members.find(x => x.id === uid); return m ? { en: m.name, ar: m.name_ar || "" } : null; };
       const rows = check(await supabase.from("asset_events").select("*").eq("asset_id", id)) || [];
       return res.status(200).json([...rows
         .map(r => ({ kind: r.to_id ? "handover" : "returned", changes: [{ f: "holder", from: nm(r.from_id), to: nm(r.to_id) }, ...(r.received_on ? [{ f: "received", from: null, to: IT.dateStr(r.received_on) }] : [])],
-          note: r.note || "", noteAr: "", by: r.actor_id, byName: "", ts: new Date(r.created_at).getTime() })), ...tLines].sort(byTime));
+          note: r.note || "", noteAr: "", by: r.actor_id, byName: "", ts: new Date(r.created_at).getTime() }))].sort(byTime));
     }
     if (action === "delete-asset") {
       if (role !== "admin") return fail(res, 403, "Only an admin can delete devices.");

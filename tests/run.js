@@ -677,8 +677,7 @@ async function tests() {
     dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
     ok(dh.some(h => h.kind === "part_out" && /linked to this device afterwards by karim/.test(h.note) && /karim/.test(h.noteAr || h.note_ar || "")), "…and the device history records it, saying it was linked afterwards and by whom");
     ok((await call("karim@dar.test", "link-movement", { movementId: lost.id, assetId: dell.id })).status === 400, "…only once");
-    // Tickets appear in the device history
-    ok(dh.some(h => h.kind === "ticket" && h.ticket.id === at.id && /Ticket (opened|created)/i.test(h.note)), "device history shows the device's tickets (opened, status changes, closed)");
+    ok(!dh.some(h => h.kind === "ticket"), "ticket updates stay in the ticket's own history, not the device history");
     // Weekly report: a stock line that went to a device can open the device
     const wr = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
     ok(wr.entries.some(x => x.area === "stock" && x.go2 && x.go2.k === "asset" && x.go2.id === dell.id), "weekly report: a stock line that went to a device also opens the device");
