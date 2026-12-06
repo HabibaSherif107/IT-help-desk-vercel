@@ -136,7 +136,7 @@ async function emailPR(kind, pr, to, extra = {}) {
 // Returns null when the action isn't a stock / purchase-request action.
 async function handle(action, { body, viewer, role, me }) {
   const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "add-serials", "remove-serial", "delete-stock-item",
-    "asset-parts", "return-part", "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
+    "asset-parts", "return-part", "link-movement", "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
   if (!ACTIONS.includes(action)) return null;
   if (!isIT(role)) return bad("Only the IT team can use stock and purchase requests.", 403);
 
@@ -146,7 +146,7 @@ async function handle(action, { body, viewer, role, me }) {
   if (action === "stock-history") {
     const rows = check(await supabase.from("stock_movements").select("*").eq("item_id", str(body.id, 40))) || [];
     return { body: rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .map(m => ({ change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at), serials: m.serials || [],
+      .map(m => ({ id: m.id, change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at), serials: m.serials || [],
         asset: m.asset_id || null, ticket: m.ticket_id || null, returnOf: m.return_of || null })) };
   }
 
@@ -225,6 +225,27 @@ async function handle(action, { body, viewer, role, me }) {
       changes: [{ f: "part", from: null, to: { id: item.id, name: item.name, qty: -change, serials: moved, ticket: tk ? tk.id : null } }] });
     if (tk) await ticketNote(tk.id, viewer.id, `Part used: ${what} (from stock)`, `قطعة مستخدمة: ${what} (من المخزون)`);
     return { body: await listStock() };
+  }
+
+  // Link an older "taken out" movement to the device it went into, afterwards (IT only).
+  if (action === "link-movement") {
+    const mv = check(await supabase.from("stock_movements").select("*").eq("id", str(body.movementId, 40)).maybeSingle());
+    if (!mv || mv.change >= 0 || mv.return_of) return bad("Only items taken out of stock can be linked to a device.");
+    if (mv.asset_id) return bad("This movement is already linked to a device.");
+    const dev = check(await supabase.from("assets").select("id, model, serial").eq("id", str(body.assetId, 40)).maybeSingle());
+    if (!dev) return bad("That device doesn't exist (it may have been deleted).");
+    const item = check(await supabase.from("stock_items").select("id, name").eq("id", mv.item_id).maybeSingle()) || { id: mv.item_id, name: "(deleted item)" };
+    check(await supabase.from("stock_movements").update({ asset_id: dev.id }).eq("id", mv.id));
+    if ((mv.serials || []).length) {
+      const units = check(await supabase.from("stock_serials").select("id, serial").eq("item_id", mv.item_id).eq("in_stock", false)) || [];
+      const want = new Set(mv.serials.map(x => String(x).toLowerCase()));
+      for (const u of units) if (want.has(String(u.serial).toLowerCase())) check(await supabase.from("stock_serials").update({ asset_id: dev.id }).eq("id", u.id));
+    }
+    // Placed in the device's history at the date it was taken out; the note says who linked it.
+    await deviceHistory({ asset_id: dev.id, asset_label: dev.model + (dev.serial ? " · SN " + dev.serial : ""), kind: "part_out", actor_id: mv.actor_id, created_at: mv.created_at,
+      note: `${mv.reason || ""} (linked to this device afterwards by ${viewer.name})`.trim(), note_ar: `${mv.reason || ""} (رُبط بهذا الجهاز لاحقًا بواسطة ${viewer.name})`.trim(),
+      changes: [{ f: "part", from: null, to: { id: item.id, name: item.name, qty: -mv.change, serials: mv.serials || [], ticket: mv.ticket_id || null } }] });
+    return { body: { ok: true } };
   }
 
   // Everything taken out of Stock for one device, with how many are still in it (IT only, like the rest of Stock).

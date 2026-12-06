@@ -661,6 +661,27 @@ async function tests() {
     ok(dh[0].kind === "part_back" && dh[0].note === "Old module still works", "device history: Part returned to stock");
     ok((await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 1, reason: "spare" })).status === 200 && (await call("karim@dar.test", "asset-parts", { id: dell.id })).body[0].left === 0, "the rest can be returned too (then nothing is left)");
     ok((await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -1, reason: "lost" })).status === 200, "taking out without a device still works (optional)");
+    // Link an older take-out to a device afterwards
+    let sh2 = (await call("karim@dar.test", "stock-history", { id: ram.id })).body;
+    const lost = sh2.find(m => m.change < 0 && !m.asset), linked = sh2.find(m => m.change < 0 && m.asset), back = sh2.find(m => m.change > 0 && m.returnOf);
+    ok(lost && lost.id && linked && back, "stock history gives each line its id (so it can be linked)");
+    ok((await call("sara@dar.test", "link-movement", { movementId: lost.id, assetId: dell.id })).status === 403, "only IT can link a take-out to a device");
+    ok((await call("karim@dar.test", "link-movement", { movementId: lost.id, assetId: "AS-NOPE" })).status === 400, "linking to a device that doesn't exist is refused");
+    ok((await call("karim@dar.test", "link-movement", { movementId: linked.id, assetId: dell.id })).status === 400, "a line already linked to a device can't be linked again");
+    ok((await call("karim@dar.test", "link-movement", { movementId: back.id, assetId: dell.id })).status === 400, "a return / add line can't be linked");
+    r = await call("karim@dar.test", "link-movement", { movementId: lost.id, assetId: dell.id });
+    ok(r.status === 200, "IT links an older take-out to a device");
+    sh2 = (await call("karim@dar.test", "stock-history", { id: ram.id })).body;
+    ok(sh2.find(m => m.id === lost.id).asset === dell.id, "…the stock history now names the device");
+    ok((await call("karim@dar.test", "asset-parts", { id: dell.id })).body.some(p => p.id === lost.id && p.left === 1), "…it shows in the device's parts (and can be returned)");
+    dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
+    ok(dh.some(h => h.kind === "part_out" && /linked to this device afterwards by karim/.test(h.note) && /karim/.test(h.noteAr || h.note_ar || "")), "…and the device history records it, saying it was linked afterwards and by whom");
+    ok((await call("karim@dar.test", "link-movement", { movementId: lost.id, assetId: dell.id })).status === 400, "…only once");
+    // Tickets appear in the device history
+    ok(dh.some(h => h.kind === "ticket" && h.ticket.id === at.id && /Ticket (opened|created)/i.test(h.note)), "device history shows the device's tickets (opened, status changes, closed)");
+    // Weekly report: a stock line that went to a device can open the device
+    const wr = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
+    ok(wr.entries.some(x => x.area === "stock" && x.go2 && x.go2.k === "asset" && x.go2.id === dell.id), "weekly report: a stock line that went to a device also opens the device");
   }
 
   // ── Purchase requests ────────────────────────────────────────
