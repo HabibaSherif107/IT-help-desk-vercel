@@ -311,7 +311,9 @@ module.exports = async function handler(req, res) {
           await logAssetHistory(hist);
         }
         const stTxt = existing.status !== row.status ? ` (status: ${existing.status} → ${row.status})` : "";
-        await IT.logActivity(viewer.id, "assets", row.status === "retired" && existing.status !== "retired" ? "retired" : "edited", existing.id, `Edited device ${existing.id} · ${row.model}${stTxt}`, `عدّل الجهاز ${existing.id} · ${row.model}${stTxt}`);
+        const stAr = k => (IT.ASSET_STATUSES[k] || { n: { ar: k } }).n.ar;
+        const stTxtAr = existing.status !== row.status ? ` (الحالة: ${stAr(existing.status)} ← ${stAr(row.status)})` : "";
+        await IT.logActivity(viewer.id, "assets", row.status === "retired" && existing.status !== "retired" ? "retired" : "edited", existing.id, `Edited device ${existing.id} · ${row.model}${stTxt}`, `عدّل الجهاز ${existing.id} · ${row.model}${stTxtAr}`);
         if ((existing.owner_id || null) !== owner) await supabase.from("asset_events").insert({ asset_id: existing.id, from_id: existing.owner_id || null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
       }
       const rows = check(await supabase.from("assets").select("*").order("id")) || [];

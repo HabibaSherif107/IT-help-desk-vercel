@@ -299,7 +299,7 @@ const S = {
   rs_dev_added:["Devices added","أجهزة مضافة"], rs_handed:["Handed over","سُلّمت"], rs_returned:["Returned to IT","أُعيدت للتقنية"], rs_retired:["Retired / deleted","أُخرجت / حُذفت"],
   rs_people:["People added","أشخاص أُضيفوا"], rs_settings:["Changes","تغييرات"],
   rl_when:["When","متى"], rl_time:["Time","الوقت"], rl_area:["Area","القسم"], rl_what:["What changed","ما الذي تغيّر"], rl_by:["By","بواسطة"], rl_changes:["changes","تغيير"],
-  rep_prev:["← Previous week","← الأسبوع السابق"], rep_this:["This week","هذا الأسبوع"], rep_next:["Next week →","الأسبوع التالي →"], rep_custom:["Or choose dates:","أو اختر التواريخ:"],
+  rep_prev:["← Previous week","→ الأسبوع السابق"], rep_this:["This week","هذا الأسبوع"], rep_next:["Next week →","الأسبوع التالي ←"], rep_custom:["Or choose dates:","أو اختر التواريخ:"],
   rep_search:["Search the log…","ابحث في السجل…"], rep_all_areas:["All areas","كل الأقسام"], rep_anyone:["Anyone","أي شخص"], rep_count:["{n} changes","{n} تغيير"],
   rep_open_hint:["Click a line to open that item.","اضغط على أي سطر لفتح العنصر نفسه."], rep_gone:["This item can't be opened: it was deleted or isn't available to you.","لا يمكن فتح هذا العنصر: تم حذفه أو غير متاح لك."], rep_open:["Open","فتح"],
   rep_csv:["⬇ Download (Excel)","⬇ تنزيل (Excel)"], rep_none:["Nothing changed in these dates.","لا توجد تغييرات في هذه التواريخ."],
@@ -362,6 +362,8 @@ const S = {
   toast_pr_rejected:["Rejected","تم الرفض"], toast_pr_ordered:["Marked as ordered","تم تسجيله كمطلوب"], toast_pr_received:["Received — stock updated","تم الاستلام وتحديث المخزون"],
   toast_pr_deleted:["Request deleted","تم حذف الطلب"], confirm_delete_pr:["Delete purchase request {id}?","حذف طلب الشراء {id}؟"], lines_n:["{n} items","{n} أصناف"],
 };
+/* "from → to" arrow that points the way the text reads: → in English, ← in Arabic. */
+const ARR = () => AR() ? " ← " : " → ";
 const t = (k,v) => { let s=(S[k]||[k,k])[AR()?1:0]; if(v) for(const x in v) s=s.split("{"+x+"}").join(v[x]); return s; };
 
 /* ═════════ API ═════════ */
@@ -713,7 +715,7 @@ function Drawer({tk,me,role,onClose,onChanged,toast}){
         agent&&(tk.history||[]).length>0&&e("details",{style:{...card,padding:"10px 14px",marginBottom:14}},
           e("summary",{style:{cursor:"pointer",fontSize:"0.85rem",fontWeight:700,color:"#C9C6C4"}},t("history",{n:tk.history.length})),
           e("ol",{style:{listStyle:"none",marginTop:10}},tk.history.map((h,i)=>e("li",{key:i,style:{display:"flex",gap:10,padding:"6px 0",borderTop:i?"1px solid #231F1E":"none",fontSize:"0.82rem"}},
-            e("span",{"aria-hidden":"true",style:{width:18,textAlign:"center"}},HIST_ICON[h.type]||"•"),
+            e("span",{"aria-hidden":"true",style:{width:18,textAlign:"center"}},(h.type==="status"&&AR()?"←":HIST_ICON[h.type])||"•"),
             e("span",{style:{flex:1,minWidth:0,overflowWrap:"anywhere"}},typeof h.d==="object"&&h.d?L(h.d):String(h.d||h.type)),
             e("span",{style:{color:"#8A8583",whiteSpace:"nowrap"}},(h.by?pname(h.by):t("system"))+" · "+ago(h.ts)))))),
         e("div",{style:{fontSize:"0.88rem",fontWeight:700,color:"#C9C6C4",margin:"6px 0 10px"}},t("conversation")),
@@ -868,7 +870,8 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
         return e("button",{key:a.id,className:"hov",onClick:()=>onOpenAsset(a.id),style:{display:"grid",width:"100%",textAlign:"start",color:"inherit",border:"none",gridTemplateColumns:cols,gap:14,padding:"12px 14px",alignItems:"center",background:i%2?"#181514":"#1A1717",fontSize:"0.85rem",opacity:a.status==="retired"?.55:1}},
           e("div",{style:cell},e("div",{style:{fontWeight:600}},U(a.model)),e("div",{style:{fontSize:"0.72rem",color:"#8A8583"}},[L(CFG.assetTypes[a.type]),a.serial?"SN "+a.serial:"",a.purchased?t("bought",{d:a.purchased}):""].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",typeof x==="string"?e("bdi",null,x):x))),
             a.specs&&specKind(a.type)==="handheld"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.androidNow)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
-              [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?a.specs.androidNow+(a.specs.androidUp?" → "+a.specs.androidUp:""):""].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",e("bdi",null,x)))),
+              [a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow?[a.specs.androidNow,a.specs.androidUp]:""].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",
+                Array.isArray(x)?[e("bdi",{key:"n"},x[0]),x[1]?[ARR(),e("bdi",{key:"u"},x[1])]:null]:e("bdi",null,x)))),
             a.specs&&specKind(a.type)==="pc"&&(a.specs.cpu||a.specs.ram||a.specs.storage||a.specs.win11)&&e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},
               [a.specs.cpu,a.specs.ram,a.specs.storage].filter(Boolean).map((x,i)=>e(React.Fragment,{key:i},i?" · ":"",e("bdi",null,x))),a.specs.win11&&e("span",{style:{marginInlineStart:6,color:a.specs.win11==="yes"?"#34D399":"#EF4444"}},"Win 11 "+(a.specs.win11==="yes"?"✓":"✕"))),
             hasSpecs(a.type)&&a.specs&&a.specs.recommendation&&a.specs.recommendation!=="keep"&&e("div",{style:{marginTop:4}},e(RecPill,{r:a.specs.recommendation,type:a.type}))),
@@ -907,7 +910,7 @@ function DeviceHistory({hist,type}){
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem",marginInlineStart:"auto"}},[who?e("bdi",{key:"w"},who):null,who?" · ":"",fmtDate(h.ts)])),
       h.changes.length>0&&e("ul",{style:{listStyle:"none",margin:"4px 0 0",padding:0}},h.changes.map((c,j)=>e("li",{key:j,style:{color:"#C9C6C4",overflowWrap:"anywhere"}},
         e("span",{style:{color:"#8A8583"}},t(HF_LABEL[c.f]||c.f)+": "),
-        c.from==null&&c.f!=="holder"?null:[e("bdi",{key:"f",className:"tf-ut"},histVal(c.f,c.from,type))," → "],
+        c.from==null&&c.f!=="holder"?null:[e("bdi",{key:"f",className:"tf-ut"},histVal(c.f,c.from,type)),ARR()],
         e("bdi",{className:"tf-ut",style:{color:"#EDEBEA"}},histVal(c.f,c.to,type))))),
       note&&e("div",{className:"tf-ut",dir:"auto",style:{color:"#8A8583",marginTop:3,overflowWrap:"anywhere"}},note)); }));
 }
