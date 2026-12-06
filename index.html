@@ -202,6 +202,9 @@ const S = {
   hh_err_ar:["The Arabic name must be written in Arabic letters.","يجب كتابة الاسم العربي بحروف عربية."],
   hh_received_need:["Type the holder's name first.","اكتب اسم المُسلَّم إليه أولًا."],
   hh_alloc_hint:["To hand over a handheld, edit it and type the new holder's name.","لتسليم جهاز محمول باليد، عدّله واكتب اسم المُستلم الجديد."],
+  as_names_lbl:["Filter by name","تصفية بالاسم"], as_names_ph:["Type a name, press Enter to add more…","اكتب اسمًا واضغط Enter لإضافة المزيد…"],
+  as_names_hint:["Shows devices held by any of these names.","يعرض الأجهزة المُسلّمة لأي من هذه الأسماء."], as_name_remove:["Remove {n}","إزالة {n}"],
+  all_recs:["All recommendations","كل التوصيات"], rec_f_none:["Not decided yet","لم يُحدد بعد"], clear_filters:["Clear filters","مسح عوامل التصفية"],
   kpi_filter_hint:["Click to show only these devices; click again to show all.","اضغط لعرض هذه الأجهزة فقط، واضغط مرة أخرى لعرض الكل."],
   sp_rec_hh_keep:["Keep","الإبقاء عليه"], sp_rec_hh_replace_1y:["Replace within a year","الاستبدال خلال سنة"], sp_rec_hh_retire:["Retire","إخراجه من الخدمة"],
   sp_rec:["Recommendation","التوصية"], sp_rec_none:["— Not decided yet —","— لم يُحدد بعد —"],
@@ -780,15 +783,24 @@ function RecPill({r,type}){ const x=SPEC_RECS.find(([k])=>k===r); return x?e(Pil
 const warrantyText = a => !a.hasWarranty ? t("no_warranty") : (a.warranty||"—");
 const warrantyColor = a => !a.hasWarranty||!a.warranty ? "#6B6563" : a.warranty<todayStr() ? "#EF4444" : a.warranty<soonStr() ? "#F59E0B" : "#C9C6C4";
 function Assets({assets,tickets,onOpenAsset,onAdd}){
-  const [q,setQ]=useState(""), [ft,setFt]=useState(""), [fs,setFs]=useState(""), [fl,setFl]=useState(""), [fd,setFd]=useState(""), [fsec,setFsec]=useState(""), [fp,setFp]=useState("");
-  const AF=[["purchased","a_purchased",a=>a.purchased],["received","a_received",a=>a.received],["warranty","a_warranty",a=>a.hasWarranty?a.warranty:""]];
-  const [df,setDf]=useDateFilter(AF);
+  /* Filters: type, names (several at once), department, sector, location, recommendation. The cards set the status. */
+  const [ft,setFt]=useState(""), [fs,setFs]=useState(""), [fl,setFl]=useState(""), [fd,setFd]=useState(""), [fsec,setFsec]=useState(""), [fr,setFr]=useState("");
+  const [names,setNames]=useState([]), [nq,setNq]=useState("");
   /* Clicking a card at the top filters the list: "live" = devices in service, "warranty" = warranty ends soon / expired. */
   const [kpi,setKpi]=useState("");
   const today=todayStr(), soon=soonStr(), live=assets.filter(a=>a.status!=="retired");
   const warnSoon=a=>a.status!=="retired"&&a.hasWarranty&&a.warranty&&a.warranty<soon;
-  const ql=q.toLowerCase();
-  const rows=assets.filter(a=>dateOk(df,a,AF)&&(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)&&(!fp||a.empPriority===fp)&&(!fsec||(fsec==="__none"?!secOf(a):secOf(a)===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))&&(!q||[a.model,a.serial,L(CFG.assetTypes[a.type]),a.owner?pname(a.owner):"",...(a.holder?[a.holder.en,a.holder.ar]:[]),...(a.specs?[a.specs.cpu,a.specs.ram,a.specs.storage,a.specs.androidNow,a.specs.androidUp]:[])].join(" ").toLowerCase().includes(ql)));
+  /* Everyone who holds a device, by name (English and Arabic), for the name suggestions and the name filter. */
+  const namesOf=a=>a.owner?[pname(a.owner)]:a.holder?[a.holder.en,a.holder.ar]:[];
+  const known=[...new Set(assets.flatMap(namesOf).filter(Boolean))].sort((x,y)=>x.localeCompare(y));
+  const terms=[...names,nq].map(x=>x.trim().toLowerCase()).filter(Boolean);
+  const addName=v=>{ const x=v.trim().replace(/,$/,"").trim(); if(x&&!names.some(n=>n.toLowerCase()===x.toLowerCase())) setNames([...names,x]); setNq(""); };
+  const recOf=a=>hasSpecs(a.type)?(a.specs&&a.specs.recommendation)||"__none":"";
+  const rows=assets.filter(a=>(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)
+    &&(!fsec||(fsec==="__none"?!secOf(a):secOf(a)===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))
+    &&(!fr||recOf(a)===fr)&&(!terms.length||namesOf(a).some(n=>terms.some(q=>n.toLowerCase().includes(q)))));
+  const anyFilter=!!(ft||fd||fsec||fl||fr||terms.length);
+  const clearAll=()=>{ setFt("");setFd("");setFsec("");setFl("");setFr("");setNames([]);setNq(""); };
   /* Each card is a button: it applies its filter (status or warranty); clicking the active card again shows everything. */
   const pick=(k,status)=>{ const on=kpi===k; setKpi(on?"":k); setFs(on?"":(status||"")); };
   const tile=(k,status,l,v,tone)=>{ const on=kpi===k;
@@ -804,15 +816,25 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
       tile("live","",t("total_devices"),live.length),tile("in_use","in_use",t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
       tile("repair","repair",t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null)),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
-      e("input",{id:"as-search","aria-label":t("search_assets"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("search_assets"),style:{...IS,flex:"1 1 220px",maxWidth:340}}),
-      e("select",{"aria-label":t("all_types"),value:ft,onChange:ev=>setFt(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
-      e("select",{"aria-label":t("all_statuses"),value:fs,onChange:ev=>{setFs(ev.target.value);setKpi("");},style:{...IS,width:"auto"}},e("option",{value:""},t("all_statuses")),Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n)))),
+      e("select",{id:"as-type","aria-label":t("all_types"),value:ft,onChange:ev=>setFt(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
       e("select",{id:"as-dept","aria-label":t("all_depts"),value:fd,onChange:ev=>setFd(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_depts")),Object.keys(CFG.depts).map(k=>e("option",{key:k,value:k},deptName(k))),e("option",{value:"__none"},t("no_dept_holder"))),
       e("select",{id:"as-sector","aria-label":t("all_sectors"),value:fsec,onChange:ev=>setFsec(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_sectors")),Object.keys(CFG.sectors||{}).map(k=>e("option",{key:k,value:k},L(CFG.sectors[k]))),e("option",{value:"__none"},t("no_sector_holder"))),
-      e("select",{id:"as-prio","aria-label":t("all_emp_prio"),value:fp,onChange:ev=>setFp(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_emp_prio")),Object.keys(CFG.empPriorities||{}).map(k=>e("option",{key:k,value:k},L(CFG.empPriorities[k])))),
       e("select",{id:"as-loc","aria-label":t("all_locations"),value:fl,onChange:ev=>setFl(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_locations")),Object.keys(CFG.assetLocations||{}).map(k=>e("option",{key:k,value:k},L(CFG.assetLocations[k])))),
-      e(DateFilter,{df,set:setDf,fields:AF,id:"as-date"}),
+      e("select",{id:"as-rec","aria-label":t("all_recs"),value:fr,onChange:ev=>setFr(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_recs")),SPEC_RECS.map(([k])=>e("option",{key:k,value:k},t("sp_rec_hh_"+k))),e("option",{value:"__none"},t("rec_f_none"))),
+      anyFilter&&e("button",{id:"as-clear",onClick:clearAll,style:BS},t("clear_filters")),
       e("button",{id:"add-device",onClick:onAdd,style:{...BP,marginInlineStart:"auto"}},t("add_device"))),
+    /* Name filter: add several names; a device shows if its holder matches any of them (English or Arabic). */
+    e("div",{style:{marginBottom:12}},
+      e("label",{style:LS,htmlFor:"as-names"},t("as_names_lbl")),
+      e("div",{style:{...IS,display:"flex",flexWrap:"wrap",gap:6,alignItems:"center",padding:"6px 8px",maxWidth:640}},
+        names.map(n=>e("span",{key:n,className:"as-name-chip",style:{display:"inline-flex",alignItems:"center",gap:4,background:"#2A2524",borderRadius:999,paddingBlock:3,paddingInlineStart:10,paddingInlineEnd:4,fontSize:"0.82rem"}},
+          e("bdi",null,n),e("button",{"aria-label":t("as_name_remove",{n}),onClick:()=>setNames(names.filter(x=>x!==n)),style:{background:"none",border:"none",color:"#8A8583",cursor:"pointer",padding:"0 4px",fontSize:"0.9rem"}},"✕"))),
+        e("input",{id:"as-names",list:"as-names-list",value:nq,placeholder:names.length?"":t("as_names_ph"),
+          onChange:ev=>{ const v=ev.target.value; if(v.endsWith(",")||v.endsWith("،")) addName(v.slice(0,-1)); else if(known.includes(v)&&v!==nq&&v.length-nq.length>1) addName(v); else setNq(v); },
+          onKeyDown:ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); addName(nq); } else if(ev.key==="Backspace"&&!nq&&names.length) setNames(names.slice(0,-1)); },
+          style:{flex:"1 1 180px",minWidth:120,background:"none",border:"none",outline:"none",color:"inherit",fontSize:"0.9rem",padding:"4px 2px"}}),
+        e("datalist",{id:"as-names-list"},known.map(n=>e("option",{key:n,value:n})))),
+      e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:4}},t("as_names_hint"))),
     !assets.length?e(Empty,{text:t("no_assets")}):
     e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:640}},
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:14,padding:"9px 14px",...HEAD,background:"#1A1717",borderRadius:"8px 8px 0 0"}},[t("h_device"),t("h_holder"),t("status"),t("h_warranty"),t("h_tickets")].map((h,i)=>e("span",{key:i,style:cell},h))),
@@ -850,6 +872,7 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
     a.notes?row(t("a_notes"),U(a.notes)):null,
     hasSpecs(a.type)&&a.specs&&e("div",{id:"asset-specs"},
       e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 4px"}},t("specs")),
+      specKind(a.type)==="pc"&&row(t("a_model"),U(a.model)),
       row(t("sp_cpu"),a.specs.cpu||"—"),row(t("sp_ram"),a.specs.ram||"—"),row(t("sp_storage"),a.specs.storage||"—"),
       specKind(a.type)==="handheld"?[row(t("sp_battery"),a.specs.battery||"—"),row(t("sp_android_now"),a.specs.androidNow||"—"),row(t("sp_android_up"),a.specs.androidUp||"—")].map((x,i)=>e(React.Fragment,{key:i},x)):
       row(t("sp_win11"),a.specs.win11==="yes"?e(Pill,{c:"#34D399"},t("sp_win11_yes")):a.specs.win11==="no"?e(Pill,{c:"#EF4444"},t("sp_win11_no")):e("span",{style:{color:"#8A8583"}},t("sp_win11_unk"))),
@@ -911,12 +934,14 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
       specs:kind?Object.fromEntries(keys.map(k=>[k,sp[k]])):null}); };
   const setSp=(k,v)=>setA(x=>({...x,specs:{...sp,...(x.specs||{}),[k]:v}}));
   const field=(id,label,el)=>e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:id},label),el);
+  /* Laptops / PCs: Make & model sits at the top of the Specs section; other types keep it next to Type. */
+  const modelField=field("ae-model",t("a_model")+" *",e("input",{id:"ae-model",dir:"ltr",value:a.model,placeholder:t("a_model_ph"),onChange:ev=>set("model",ev.target.value),style:IS}));
   const grid={display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,marginBottom:14};
   return e(Modal,{title:isNew?t("new_device"):t("edit")+": "+a0.model,onClose,w:620},
     e("div",{className:"g2",style:grid},
       field("ae-type",t("a_type")+" *",e("select",{id:"ae-type",value:a.type,onChange:ev=>{const v=ev.target.value; setLerr("");
         setA(x=>isHandheld(v)?{...x,type:v,owner:null,empPriority:"",received:(x.holder&&(x.holder.en||x.holder.ar))?x.received:""}:{...x,type:v,holder:null,received:x.owner?x.received:""});},style:IS},Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k]))))),
-      field("ae-model",t("a_model")+" *",e("input",{id:"ae-model",dir:"ltr",value:a.model,placeholder:t("a_model_ph"),onChange:ev=>set("model",ev.target.value),style:IS})),
+      kind!=="pc"&&modelField,
       field("ae-serial",t("serial_opt"),e("input",{id:"ae-serial",dir:"ltr",value:a.serial||"",onChange:ev=>set("serial",ev.target.value),style:IS})),
       field("ae-status",t("status")+" *",e("select",{id:"ae-status",value:a.status,onChange:ev=>set("status",ev.target.value),style:IS},Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n))))),
       hh&&field("ae-hh-en",t("hh_name_en"),e("input",{id:"ae-hh-en",dir:"ltr",lang:"en",autoComplete:"off",value:holder.en,placeholder:t("hh_name_en_ph"),onChange:ev=>setHolder("en",ev.target.value),style:IS})),
@@ -943,6 +968,7 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
     hasSpecs(a.type)&&e("fieldset",{id:"ae-specs",style:{...card,background:"#151211",padding:"12px 14px 14px",marginBottom:14,minWidth:0}},
       e("legend",{style:{fontSize:"0.85rem",fontWeight:700,padding:"0 6px"}},(hh?"📱 ":"💻 ")+t("specs")),
       e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}},
+        kind==="pc"&&e("div",{style:{gridColumn:"1 / -1"}},modelField),
         field("sp-cpu",t("sp_cpu"),e("input",{id:"sp-cpu",dir:"ltr",value:sp.cpu,placeholder:t(hh?"sp_cpu_ph_hh":"sp_cpu_ph"),onChange:ev=>setSp("cpu",ev.target.value),style:IS})),
         field("sp-ram",t("sp_ram"),e("input",{id:"sp-ram",dir:"ltr",value:sp.ram,placeholder:t(hh?"sp_ram_ph_hh":"sp_ram_ph"),onChange:ev=>setSp("ram",ev.target.value),style:IS})),
         field("sp-storage",t("sp_storage"),e("input",{id:"sp-storage",dir:"ltr",value:sp.storage,placeholder:t(hh?"sp_storage_ph_hh":"sp_storage_ph"),onChange:ev=>setSp("storage",ev.target.value),style:IS})),
