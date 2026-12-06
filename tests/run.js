@@ -625,6 +625,44 @@ async function tests() {
   const toner = list.find(i => i.name === "Toner 85A");
   ok((await call("karim@dar.test", "delete-stock-item", { id: toner.id })).status === 403, "agents can't delete stock items");
 
+  // ── Stock ↔ devices (Phase 2) ────────────────────────────────
+  {
+    ok((await call("karim@dar.test", "bootstrap")).body.stockLinks === true && (await call("sara@dar.test", "bootstrap")).body.stockLinks === false, "stock ↔ devices is on for IT once section 34 exists");
+    r = await call("karim@dar.test", "save-stock-item", { isNew: true, item: { name: "RAM 8GB DDR4", category: "spare_parts", quantity: 3, serials: "R-1, R-2" } });
+    const ram = r.body.find(i => i.name === "RAM 8GB DDR4");
+    const devs = (await call("karim@dar.test", "list-assets")).body, lap = devs.find(a => a.id === dell.id);
+    ok((await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -1, reason: "upgrade", assetId: "AS-NOPE" })).status === 400, "taking out for a device that doesn't exist is refused");
+    const other = devs.find(a => a.id !== dell.id && a.status !== "retired");
+    ok((await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -1, reason: "upgrade", assetId: other.id, ticketId: at.id })).status === 400, "a ticket about a different device is refused");
+    ok((await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -1, reason: "upgrade", ticketId: "IT-NOPE" })).status === 400, "unknown ticket refused");
+    const r1 = ram.serials.find(x => x.serial === "R-1");
+    r = await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -2, reason: "RAM upgrade", serialIds: [r1.id], ticketId: at.id });
+    ok(r.status === 200 && r.body.find(i => i.id === ram.id).quantity === 1, "taking 2 out for a ticket (device comes from the ticket)");
+    let parts = (await call("karim@dar.test", "asset-parts", { id: dell.id })).body;
+    ok(parts.length === 1 && parts[0].qty === 2 && parts[0].left === 2 && parts[0].serials[0] === "R-1" && parts[0].ticket === at.id && parts[0].name === "RAM 8GB DDR4", "the device's parts list shows it (2, SN R-1, for the ticket)");
+    let dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
+    ok(dh[0].kind === "part_out" && dh[0].changes[0].to.qty === 2 && dh[0].changes[0].to.ticket === at.id && dh[0].note === "RAM upgrade", "device history: Part from stock");
+    const tkh = (await call("karim@dar.test", "list-tickets")).body.find(x => x.id === at.id);
+    ok(JSON.stringify(tkh).includes("Part used: RAM 8GB DDR4 × 2 (SN R-1) (from stock)"), "the ticket's history says which part was used");
+    const sh = (await call("karim@dar.test", "stock-history", { id: ram.id })).body;
+    ok(sh[0].asset === dell.id && sh[0].ticket === at.id, "the stock item's history names the device and ticket");
+    ok((await pool.query("select asset_id from stock_serials where serial = 'R-1'")).rows[0].asset_id === dell.id, "the serial-numbered unit remembers which device it's in");
+    // Return to stock
+    ok((await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 1, serials: ["R-1"], reason: "" })).status === 400, "returning needs a reason");
+    ok((await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 3, reason: "x" })).status === 400, "can't return more than is in the device");
+    ok((await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 1, serials: ["R-9"], reason: "x" })).status === 400, "can't return a serial that isn't in the device");
+    ok((await call("sara@dar.test", "return-part", { movementId: parts[0].id, qty: 1, reason: "x" })).status === 403 && (await call("sara@dar.test", "asset-parts", { id: dell.id })).status === 403, "only IT can see or return parts");
+    r = await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 1, serials: ["R-1"], reason: "Old module still works" });
+    const ram2 = r.body.find(i => i.id === ram.id);
+    ok(r.status === 200 && ram2.quantity === 2 && ram2.serials.some(x => x.serial === "R-1"), "returning puts it back in stock, with its serial number");
+    parts = (await call("karim@dar.test", "asset-parts", { id: dell.id })).body;
+    ok(parts[0].left === 1 && parts[0].serialsLeft.length === 0, "the parts list shows 1 of 2 still in the device");
+    dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
+    ok(dh[0].kind === "part_back" && dh[0].note === "Old module still works", "device history: Part returned to stock");
+    ok((await call("karim@dar.test", "return-part", { movementId: parts[0].id, qty: 1, reason: "spare" })).status === 200 && (await call("karim@dar.test", "asset-parts", { id: dell.id })).body[0].left === 0, "the rest can be returned too (then nothing is left)");
+    ok((await call("karim@dar.test", "adjust-stock", { id: ram.id, change: -1, reason: "lost" })).status === 200, "taking out without a device still works (optional)");
+  }
+
   // ── Purchase requests ────────────────────────────────────────
   ok((await call("karim@dar.test", "save-pr", { pr: { lines: [] } })).status === 400, "a request needs at least one item");
   ok((await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Cable", qty: 0, price: 5 }] } })).status === 400, "quantity must be at least 1");

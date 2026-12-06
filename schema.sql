@@ -523,3 +523,14 @@ select l.ref,
  where l.area = 'assets' and l.ref is not null and l.action in ('added', 'edited', 'retired', 'deleted')
    and l.created_at < coalesce((select min(created_at) from asset_history where legacy_ref is null), now() + interval '1 day')
 on conflict (legacy_ref) do nothing;
+
+-- ════════════════════════════════════════════════════════════
+-- 34. Stock ↔ devices (upgrade-safe). Taking items out of Stock can name the device they go into /
+--     with (optional) and a ticket (optional); a part can be returned to Stock from the device.
+--     Until this is run, Stock works as before and the device box stays hidden.
+-- ════════════════════════════════════════════════════════════
+alter table stock_movements add column if not exists asset_id  text;   -- device it went into / came back from
+alter table stock_movements add column if not exists ticket_id text;   -- optional ticket it was used for
+alter table stock_movements add column if not exists return_of uuid;   -- a return: the "out" movement it gives back
+alter table stock_serials   add column if not exists asset_id  text;   -- device a serial-numbered unit is in
+create index if not exists stock_movements_asset on stock_movements (asset_id);

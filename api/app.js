@@ -455,13 +455,17 @@ module.exports = async function handler(req, res) {
         push(e.created_at, "assets", e.to_id ? "handed-over" : "returned", e.actor_id, e.asset_id, `${e.asset_id} · ${dv.model || ""}: ${f} → ${t2}${e.note ? " — " + e.note : ""}`, `${iso(e.asset_id + " · " + (dv.model || ""))}: من ${iso(fa)} إلى ${iso(ta)}${e.note ? " — " + iso(e.note) : ""}`, { k: "asset", id: e.asset_id });
       }
       // Stock quantity changes
+      const devAll = (mv || []).some(m => m.asset_id) ? (check(await supabase.from("assets").select("id, model")) || []) : [];
       for (const m of mv || []) {
         const it = (items.find(x => x.id === m.item_id) || {}).name || "(deleted item)";
         const sign = m.change > 0 ? "+" + m.change : String(m.change);
         const rAr = m.pr_id ? "تم الاستلام من طلب الشراء " + m.pr_id : m.reason === "Opening stock" ? "رصيد افتتاحي" : (m.reason || "");
         const rEn = m.pr_id ? "Received from purchase request " + m.pr_id : (m.reason || "");
         const sns = (m.serials || []).length ? ` (SN: ${m.serials.join(", ")})` : "";
-        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign}${sns} (now ${m.quantity_after}) — ${rEn}`, `${iso(it)}: ${iso(sign + sns)} (الآن ${m.quantity_after}) — ${rAr}`, { k: "stock", id: m.item_id });
+        const dv = m.asset_id ? (devAll.find(x => x.id === m.asset_id) || { id: m.asset_id, model: "" }) : null;
+        const dEn = dv ? ` · ${m.change < 0 ? "for" : "back from"} device ${dv.id}${dv.model ? " (" + dv.model + ")" : ""}${m.ticket_id ? " · " + m.ticket_id : ""}` : "";
+        const dAr = dv ? ` · ${m.change < 0 ? "للجهاز" : "مُعاد من الجهاز"} ${iso(dv.id + (dv.model ? " (" + dv.model + ")" : ""))}${m.ticket_id ? " · " + m.ticket_id : ""}` : "";
+        push(m.created_at, "stock", m.change > 0 ? "in" : "out", m.actor_id, it, `${it}: ${sign}${sns} (now ${m.quantity_after})${dEn} — ${rEn}`, `${iso(it)}: ${iso(sign + sns)} (الآن ${m.quantity_after})${dAr} — ${rAr}`, { k: "stock", id: m.item_id });
       }
       // Everything else that was recorded in the change log
       const goOf = a => a.area === "purchases" ? { k: "pr", id: a.ref } : a.area === "assets" ? { k: "asset", id: a.ref }

@@ -213,7 +213,19 @@ const S = {
   del_dev_reason_ph:["e.g. Added by mistake / duplicate of LT-0142","مثال: أُضيف بالخطأ / مكرر للجهاز LT-0142"],
   del_dev_hint:["Only admins can delete devices. Its history is kept. If the device still exists, set it to Retired instead.","حذف الأجهزة للمسؤولين فقط. يُحتفظ بسجل الجهاز. إن كان الجهاز ما زال موجودًا فاجعل حالته «خارج الخدمة» بدلًا من ذلك."],
   del_dev_need:["Write the reason (at least 3 letters).","اكتب السبب (3 أحرف على الأقل)."],
-  retired_kpi:["Retired","خارج الخدمة"], deleted_kpi:["Deleted","محذوفة"],
+  retired_kpi:["Retired","خارج الخدمة"],
+  sd_dev_lbl:["Going into / with a device (optional)","إلى / مع جهاز (اختياري)"], sd_dev_ph:["Search model, serial number or holder…","ابحث بالطراز أو الرقم التسلسلي أو المُسلَّم إليه…"],
+  sd_dev_none:["No matching device.","لا يوجد جهاز مطابق."], sd_dev_clear:["Remove device","إزالة الجهاز"], sd_tk_lbl:["For ticket (optional)","للتذكرة (اختياري)"], sd_tk_none:["— No ticket —","— بدون تذكرة —"],
+  mv_for_dev:["for {d}","للجهاز {d}"], mv_back_from:["returned from {d}","أُعيد من الجهاز {d}"],
+  hk_part_out:["Part from stock","قطعة من المخزون"], hk_part_back:["Part returned to stock","قطعة أُعيدت إلى المخزون"], hf_part:["Item","الصنف"], hf_ticket:["ticket {id}","التذكرة {id}"],
+  parts_title:["Parts & accessories from stock","القطع والملحقات من المخزون"], parts_none:["Nothing taken from stock for this device yet.","لم يُصرف شيء من المخزون لهذا الجهاز بعد."],
+  parts_left:["{n} of {q} still in the device","{n} من {q} ما زالت في الجهاز"], parts_all_back:["All returned","أُعيد الكل"],
+  part_return:["Return to stock","إعادة إلى المخزون"], part_return_title:["Return {name} to stock","إعادة {name} إلى المخزون"],
+  part_return_qty:["How many","الكمية"], part_return_sn:["Which serial numbers are coming back","الأرقام التسلسلية المُعادة"], part_return_why:["Why? *","السبب؟ *"],
+  part_return_ph:["e.g. Old SSD still works, replaced by a bigger one","مثال: الـSSD القديم ما زال يعمل، استُبدل بأكبر منه"], part_return_need:["Write why it's being returned.","اكتب سبب الإعادة."],
+  toast_part_back:["Returned to stock","أُعيد إلى المخزون"],
+  spec_ask_title:["Update {m}'s specs?","تحديث مواصفات {m}؟"], spec_ask_hint:["You just took {i} out of stock for this device. Update its specs if they changed — nothing changes unless you save.","صرفت {i} من المخزون لهذا الجهاز. حدّث مواصفاته إن تغيّرت — لن يتغير شيء ما لم تحفظ."],
+  spec_ask_skip:["Not now","ليس الآن"], deleted_kpi:["Deleted","محذوفة"],
   del_list_none:["No deleted devices.","لا توجد أجهزة محذوفة."], del_by_on:["Deleted by {p} · {d}","حذفه {p} · {d}"], del_reason:["Reason","السبب"],
   del_list_hint:["Deleted devices can't be restored; open one to see its full history.","لا يمكن استرجاع الأجهزة المحذوفة؛ افتح أيًا منها لرؤية سجله الكامل."],
   del_dev_window:["Deleted device {id}","جهاز محذوف {id}"],
@@ -400,7 +412,7 @@ const assetLabel = a => a ? [L((CFG.assetTypes||{})[a.type]), a.model, a.serial?
 const todayStr = () => new Date().toISOString().slice(0,10);
 const soonStr = () => new Date(Date.now()+90*DAY).toISOString().slice(0,10);
 function AssetStatus({s}){ const x=(CFG.assetStatuses||{})[s]||{n:{en:s},c:"#64748B"}; return e(Pill,{c:x.c},L(x.n)); }
-const HIST_ICON = {asset:"💻",created:"✦",assigned:"👤",status:"→",priority:"⚡",major:"🚨",escalated:"⬆",resolved:"✅",closed:"🔒",reopened:"🔄",approved:"✓",rejected:"✕"};
+const HIST_ICON = {asset:"💻",created:"✦",assigned:"👤",status:"→",part:"🔧",priority:"⚡",major:"🚨",escalated:"⬆",resolved:"✅",closed:"🔒",reopened:"🔄",approved:"✓",rejected:"✕"};
 const OPEN_STATES = ["New","Pending Approval","Assigned","In Progress","Waiting on User"];
 /* Custom statuses (added in Admin Console → Statuses) count as open / being worked on. */
 const customSts = () => Object.keys((CFG&&CFG.statuses)||{}).filter(k=>CFG.statuses[k]&&CFG.statuses[k].custom);
@@ -885,11 +897,12 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 /* ═════════ Device history: one timeline per device ═════════ */
-const HF_LABEL={holder:"hf_holder",received:"a_received",type:"a_type",model:"a_model",serial:"a_serial",status:"status",location:"a_loc",purchased:"a_purchased",
+const HF_LABEL={part:"hf_part",holder:"hf_holder",received:"a_received",type:"a_type",model:"a_model",serial:"a_serial",status:"status",location:"a_loc",purchased:"a_purchased",
   warranty:"h_warranty",emp_priority:"emp_prio",sector:"sector",notes:"a_notes","spec.cpu":"sp_cpu","spec.ram":"sp_ram","spec.storage":"sp_storage","spec.win11":"sp_win11",
   "spec.lifetime":"sp_life","spec.recommendation":"sp_rec","spec.battery":"sp_battery","spec.androidNow":"sp_android_now","spec.androidUp":"sp_android_up"};
 function histVal(f,v,type){
   if(f==="holder") return v?((AR()?(v.ar||v.en):(v.en||v.ar))||"—"):t("it_stock_short");
+  if(f==="part") return v?[v.name+" × "+v.qty,(v.serials||[]).length?" (SN "+v.serials.join(", ")+")":"",v.ticket?" · "+t("hf_ticket",{id:v.ticket}):""].join(""):"—";
   if(v==null||v==="") return "—";
   const lk=(m,k)=>m&&m[k]?L(m[k].n||m[k]):k;
   if(f==="type") return lk(CFG.assetTypes,v); if(f==="status") return CFG.assetStatuses[v]?L(CFG.assetStatuses[v].n):v;
@@ -898,7 +911,7 @@ function histVal(f,v,type){
   if(f==="spec.recommendation") return recLabel(type,v); if(f==="spec.win11") return v==="yes"?t("sp_win11_yes"):v==="no"?t("sp_win11_no"):v;
   return String(v);
 }
-const HK_COLOR={added:"#38BDF8",handover:"#34D399",returned:"#94A3B8",edited:"#C9C6C4",retired:"#F59E0B",deleted:"#EF4444",legacy:"#8A8583"};
+const HK_COLOR={part_out:"#A78BFA",part_back:"#A78BFA",added:"#38BDF8",handover:"#34D399",returned:"#94A3B8",edited:"#C9C6C4",retired:"#F59E0B",deleted:"#EF4444",legacy:"#8A8583"};
 function DeviceHistory({hist,type}){
   if(hist==null) return e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…");
   if(!hist.length) return e("div",{style:{color:"#6B6563",fontSize:"0.85rem"}},t("dev_history_none"));
@@ -935,9 +948,52 @@ function DeletedDeviceModal({d,onClose}){
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"10px 0 6px"}},t("dev_history")),
     e(DeviceHistory,{hist,type:null}));
 }
-function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAllocate}){
+/* Parts & accessories taken out of Stock for one device; each can be returned to Stock. */
+function DeviceParts({a,rev,onOpenStock,onReturn}){
+  const [parts,setParts]=useState(null);
+  useEffect(()=>{ api("asset-parts",{id:a.id}).then(setParts).catch(()=>setParts([])); },[a.id,rev]);
+  if(parts==null) return e("div",{style:{color:"#8A8583",fontSize:"0.85rem"}},"…");
+  if(!parts.length) return e("div",{style:{color:"#6B6563",fontSize:"0.85rem"}},t("parts_none"));
+  return e("div",{id:"dev-parts",style:{maxHeight:220,overflowY:"auto"}},parts.map(p=>e("div",{key:p.id,className:"dev-part",style:{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",padding:"7px 2px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem"}},
+    e("div",{style:{flex:"1 1 220px",minWidth:0,overflowWrap:"anywhere"}},
+      e("button",{className:"part-item",onClick:()=>onOpenStock(p.item),style:{background:"none",border:"none",color:"#93C5FD",cursor:"pointer",padding:0,fontWeight:600,textDecoration:"underline",fontSize:"0.85rem"}},e("bdi",null,p.name)),
+      e("span",null," × "+p.qty),p.serials.length?e("span",{dir:"ltr",style:{color:"#8A8583",fontFamily:"monospace",fontSize:"0.75rem",marginInlineStart:6}},"SN: "+p.serials.join(", ")):null,
+      e("div",{style:{color:"#8A8583",fontSize:"0.75rem"}},[p.by?pname(p.by):"",fmtDate(p.ts),p.ticket||""].filter(Boolean).join(" · "),p.reason?[" — ",e("bdi",{key:"r",className:"tf-ut"},p.reason)]:null)),
+    e("span",{style:{fontSize:"0.75rem",color:p.left?"#C9C6C4":"#6B6563"}},p.left?t("parts_left",{n:p.left,q:p.qty}):t("parts_all_back")),
+    p.left>0&&e("button",{className:"part-return",onClick:()=>onReturn(p),style:{...BSm,padding:"4px 10px",fontSize:"0.78rem"}},t("part_return")))));
+}
+function ReturnPartModal({p,onClose,onDone}){
+  const [qty,setQty]=useState(String(p.left)), [sns,setSns]=useState(p.serialsLeft.length===p.left?p.serialsLeft.slice():[]), [why,setWhy]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  useEffect(()=>{ const k=ev=>{ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); onClose(); } }; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true); },[onClose]);
+  const go=async()=>{ if(!why.trim()){ setErr(t("part_return_need")); return; } setBusy(true); setErr("");
+    try{ await onDone({movementId:p.id,qty:parseInt(qty,10)||0,serials:sns,reason:why.trim()}); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  return e(Modal,{title:t("part_return_title",{name:p.name}),onClose,w:480},
+    e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"120px minmax(0,1fr)",gap:12,marginBottom:12}},
+      e("div",null,e("label",{style:LS,htmlFor:"rp-qty"},t("part_return_qty")),e("input",{id:"rp-qty",type:"number",min:1,max:p.left,inputMode:"numeric",value:qty,onChange:ev=>setQty(ev.target.value),style:IS})),
+      e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"rp-why"},t("part_return_why")),e("input",{id:"rp-why",value:why,placeholder:t("part_return_ph"),onChange:ev=>{setWhy(ev.target.value);setErr("");},style:IS}))),
+    p.serialsLeft.length>0&&e("div",{style:{marginBottom:12}},e("div",{style:LS},t("part_return_sn")),
+      e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},p.serialsLeft.map(x=>e("label",{key:x,style:{display:"inline-flex",gap:6,alignItems:"center",background:sns.includes(x)?"#14532D":"#231F1E",borderRadius:999,padding:"5px 10px",fontSize:"0.8rem",cursor:"pointer"}},
+        e("input",{type:"checkbox",checked:sns.includes(x),onChange:()=>{ const nx=sns.includes(x)?sns.filter(y=>y!==x):[...sns,x]; setSns(nx); if((parseInt(qty,10)||0)<nx.length) setQty(String(nx.length)); },style:{width:16,height:16,accentColor:"#E11A22"}}),e("bdi",{dir:"ltr"},x))))),
+    e(ErrBox,{text:err}),
+    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"rp-go",disabled:busy,onClick:go,style:BP},busy?t("saving"):t("part_return"))));
+}
+/* Specs reminder: after a spare part goes into a laptop / PC / handheld, offer to update RAM and Storage. Nothing changes unless saved. */
+function SpecAskModal({a,item,onClose,onSave}){
+  const [ram,setRam]=useState((a.specs&&a.specs.ram)||""), [sto,setSto]=useState((a.specs&&a.specs.storage)||""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  useEffect(()=>{ const k=ev=>{ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); onClose(); } }; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true); },[onClose]);
+  const hh=specKind(a.type)==="handheld";
+  return e(Modal,{title:t("spec_ask_title",{m:a.model}),onClose,w:480},
+    e("p",{style:{fontSize:"0.84rem",color:"#8A8583",marginBottom:12,lineHeight:1.5}},t("spec_ask_hint",{i:item})),
+    e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginBottom:12}},
+      e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"sa-ram"},t("sp_ram")),e("input",{id:"sa-ram",dir:"ltr",value:ram,placeholder:t(hh?"sp_ram_ph_hh":"sp_ram_ph"),onChange:ev=>setRam(ev.target.value),style:IS})),
+      e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"sa-sto"},t("sp_storage")),e("input",{id:"sa-sto",dir:"ltr",value:sto,placeholder:t(hh?"sp_storage_ph_hh":"sp_storage_ph"),onChange:ev=>setSto(ev.target.value),style:IS}))),
+    e(ErrBox,{text:err}),
+    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},e("button",{id:"sa-skip",onClick:onClose,style:BS},t("spec_ask_skip")),
+      e("button",{id:"sa-save",disabled:busy,onClick:async()=>{ setBusy(true); setErr(""); try{ await onSave({...a,specs:{...(a.specs||{}),ram:ram.trim(),storage:sto.trim()}}); }catch(x){ setErr(x.message); setBusy(false); } },style:BP},busy?t("saving"):t("save"))));
+}
+function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAllocate,onOpenStock,onReturnPart,rev=0}){
   const [hist,setHist]=useState(null);
-  useEffect(()=>{ api("asset-history",{id:a.id}).then(setHist).catch(()=>setHist([])); },[a.id,a.owner,JSON.stringify(a)]);
+  useEffect(()=>{ api("asset-history",{id:a.id}).then(setHist).catch(()=>setHist([])); },[a.id,a.owner,JSON.stringify(a),rev]);
   const mine=tickets.filter(x=>x.asset===a.id).sort((x,y)=>y.created-x.created), exp=a.hasWarranty&&a.warranty&&a.warranty<todayStr();
   const row=(k,v)=>e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #231F1E",fontSize:"0.86rem"}},e("span",{style:{color:"#8A8583",flexShrink:0}},k),e("span",{style:{textAlign:"end",minWidth:0,overflowWrap:"anywhere"}},typeof v==="string"||typeof v==="number"?e("bdi",null,v):v));
   return e(Modal,{title:e("span",null,isHandheld(a.type)?"📱 ":"💻 ",U(a.model)),onClose,w:620},
@@ -959,6 +1015,8 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
       row(t("sp_life"),a.specs.lifetime||"—"),row(t("sp_rec"),e(RecPill,{r:a.specs.recommendation,type:a.type}))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("dev_history")),
     e(DeviceHistory,{hist,type:a.type}),
+    CFG.stockLinks&&e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 6px"}},t("parts_title")),
+    CFG.stockLinks&&e(DeviceParts,{a,rev,onOpenStock,onReturn:onReturnPart}),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"18px 0 8px"}},t("device_tickets")),
     mine.length?mine.map(x=>e("button",{key:x.id,className:"hov",onClick:()=>onOpenTicket(x.id),style:{display:"flex",gap:10,alignItems:"center",width:"100%",textAlign:"start",background:"none",border:"none",color:"inherit",padding:"8px 6px",borderRadius:6,fontSize:"0.85rem",flexWrap:"wrap"}},
       e("span",{style:{fontFamily:"monospace",color:"#8A8583"}},x.id),e("span",{style:{flex:"1 1 160px",minWidth:0,overflowWrap:"anywhere"}},U(x.title)),e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},fmtDate(x.created)),e(StatB,{s:x.status}))):e(Empty,{text:t("no_device_tickets")}),
@@ -1407,9 +1465,29 @@ function StockView({items,onOpen,onAdd,onRestock}){
       rows.length===0&&e("div",{style:{padding:30,textAlign:"center",color:"#6B6563"}},t("no_match_filters")))));
 }
 
-function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSerials,onRemoveSerial}){
+/* Pick a device by typing part of its model, serial number or holder's name. */
+function DevicePicker({assets,value,onChange,id}){
+  const [q,setQ]=useState("");
+  const live=assets.filter(a=>a.status!=="retired"), cur=value&&assets.find(a=>a.id===value);
+  const who=a=>a.owner?pname(a.owner):a.holder?holderName(a):"";
+  const ql=q.trim().toLowerCase();
+  const hits=ql?live.filter(a=>[a.id,a.model,a.serial,who(a),a.holder&&a.holder.en,a.holder&&a.holder.ar].filter(Boolean).some(x=>x.toLowerCase().includes(ql))).slice(0,8):[];
+  if(cur) return e("div",{id,className:"dev-picked",style:{...IS,display:"flex",alignItems:"center",gap:8}},
+    e("span",{style:{flex:1,minWidth:0,overflowWrap:"anywhere"}},e("bdi",null,cur.model),e("span",{style:{color:"#8A8583",fontSize:"0.8rem"}}," · ",e("bdi",null,cur.id),cur.serial?[" · SN ",e("bdi",{key:"s"},cur.serial)]:null,who(cur)?[" · ",e("bdi",{key:"w"},who(cur))]:null)),
+    e("button",{"aria-label":t("sd_dev_clear"),onClick:()=>{onChange(null);setQ("");},style:{background:"none",border:"none",color:"#8A8583",cursor:"pointer",fontSize:"1rem"}},"✕"));
+  return e("div",{style:{position:"relative"}},
+    e("input",{id,value:q,placeholder:t("sd_dev_ph"),autoComplete:"off",onChange:ev=>setQ(ev.target.value),style:IS}),
+    ql&&e("div",{role:"listbox",style:{position:"absolute",insetInlineStart:0,insetInlineEnd:0,top:"100%",zIndex:5,background:"#1A1717",border:"1px solid #2E2928",borderRadius:8,marginTop:4,maxHeight:240,overflowY:"auto"}},
+      hits.length?hits.map(a=>e("button",{key:a.id,role:"option",className:"hov dev-hit",onClick:()=>{onChange(a.id);setQ("");},style:{display:"block",width:"100%",textAlign:"start",background:"none",border:"none",color:"inherit",padding:"8px 10px",fontSize:"0.85rem",cursor:"pointer"}},
+        e("bdi",{style:{fontWeight:600}},a.model),e("span",{style:{color:"#8A8583",fontSize:"0.78rem"}}," · ",e("bdi",null,a.id),a.serial?[" · SN ",e("bdi",{key:"s"},a.serial)]:null,who(a)?[" · ",e("bdi",{key:"w"},who(a))]:null)))
+      :e("div",{style:{padding:"8px 10px",color:"#8A8583",fontSize:"0.82rem"}},t("sd_dev_none"))));
+}
+function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSerials,onRemoveSerial,assets=[],tickets=[],onOpenAsset}){
   const [hist,setHist]=useState(null), [dir,setDir]=useState(-1), [n,setN]=useState(""), [why,setWhy]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
   const [inSn,setInSn]=useState(""), [outIds,setOutIds]=useState([]), [newSn,setNewSn]=useState(""), [snErr,setSnErr]=useState("");
+  /* Taking out: optional device and ticket (Stock ↔ devices, once schema.sql section 34 is run). */
+  const [dev,setDev]=useState(null), [tk,setTk]=useState("");
+  const openTk=tickets.filter(x=>isOpen(x)&&(!dev||!x.asset||x.asset===dev)).sort((a,b)=>b.created-a.created);
   useEffect(()=>{ setHist(null); api("stock-history",{id:it.id}).then(setHist).catch(()=>setHist([])); },[it.id,it.quantity,(it.serials||[]).length]);
   const sns=it.serials||[], noSn=it.quantity-sns.length;
   const snList=txt=>txt.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
@@ -1419,7 +1497,7 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
     /* Say what's missing instead of a greyed-out button */
     if(!(parseInt(n,10)>0)){ setErr(t("adj_need_n")); const el=document.getElementById("adj-n"); if(el) el.focus(); return; }
     if(!why.trim()){ setErr(t("adj_need_why")); const el=document.getElementById("adj-why"); if(el) el.focus(); return; }
-    setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why,dir>0?{serials:snList(inSn)}:{serialIds:outIds}); setN(""); setWhy(""); setInSn(""); setOutIds([]); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+    setBusy(true); setErr(""); try{ await onAdjust(dir*(parseInt(n,10)||0),why,dir>0?{serials:snList(inSn)}:{serialIds:outIds,...(dev?{assetId:dev}:{}),...(tk?{ticketId:tk}:{})}); setN(""); setWhy(""); setInSn(""); setOutIds([]); setDev(null); setTk(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const addSn=async()=>{ setBusy(true); setSnErr(""); try{ await onAddSerials(snList(newSn)); setNewSn(""); }catch(x){ setSnErr(x.message); } finally{ setBusy(false); } };
   const chip={display:"inline-flex",gap:6,alignItems:"center",background:"#231F1E",border:"1px solid #3A3231",borderRadius:8,padding:"4px 6px 4px 10px",fontSize:"0.8rem",fontFamily:"monospace"};
   return e(Modal,{title:e("span",null,"📦 ",U(it.name)),onClose,w:620},
@@ -1448,6 +1526,10 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
         e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},sns.map(x=>e("label",{key:x.id,style:{...chip,cursor:"pointer",padding:"5px 10px",background:outIds.includes(x.id)?"#7F1D1D":"#231F1E"}},
           e("input",{type:"checkbox",checked:outIds.includes(x.id),onChange:()=>toggleOut(x.id),style:{width:16,height:16,accentColor:"#E11A22"}}),x.serial))),
         e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:6}},t("sn_out_hint"))),
+      dir<0&&CFG.stockLinks&&e("div",{id:"adj-link",className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginTop:10}},
+        e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"adj-dev"},t("sd_dev_lbl")),e(DevicePicker,{id:"adj-dev",assets,value:dev,onChange:v=>{setDev(v); if(v&&tk){ const x=tickets.find(y=>y.id===tk); if(x&&x.asset&&x.asset!==v) setTk(""); }}})),
+        e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"adj-tk"},t("sd_tk_lbl")),e("select",{id:"adj-tk",value:tk,onChange:ev=>{const v=ev.target.value; setTk(v); const x=tickets.find(y=>y.id===v); if(x&&x.asset) setDev(x.asset);},style:IS},
+          e("option",{value:""},t("sd_tk_none")),openTk.map(x=>e("option",{key:x.id,value:x.id},x.id+" · "+x.title))))),
       e("div",{style:{marginTop:10}},e(ErrBox,{text:err})),
       e("div",{style:{display:"flex",justifyContent:"flex-end"}},e("button",{id:"adj-save",disabled:busy,onClick:save,style:BP},busy?t("saving"):t("adj_btn")))),
     e("div",{style:{...HEAD,fontSize:"0.75rem",fontWeight:700,margin:"6px 0 8px"}},t("movements")),
@@ -1455,7 +1537,10 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
       e("div",{style:{maxHeight:220,overflowY:"auto"}},hist.map((m,i)=>e("div",{key:i,style:{display:"flex",gap:10,alignItems:"baseline",padding:"7px 4px",borderBottom:"1px solid #231F1E",fontSize:"0.83rem",flexWrap:"wrap"}},
         e("b",{style:{color:m.change>0?"#34D399":"#FCA5A5",fontVariantNumeric:"tabular-nums",minWidth:44}},(m.change>0?"+":"")+m.change),
         e("span",{style:{flex:"1 1 180px",minWidth:0,overflowWrap:"anywhere"}},m.pr?t("mv_received",{id:m.pr}):m.reason==="Opening stock"?t("mv_opening"):U(m.reason),
-          (m.serials||[]).length>0&&e("span",{dir:"ltr",style:{color:"#8A8583",fontFamily:"monospace",fontSize:"0.75rem",marginInlineStart:6}},"SN: "+m.serials.join(", "))),
+          (m.serials||[]).length>0&&e("span",{dir:"ltr",style:{color:"#8A8583",fontFamily:"monospace",fontSize:"0.75rem",marginInlineStart:6}},"SN: "+m.serials.join(", ")),
+          m.asset&&e("button",{className:"mv-dev",onClick:()=>onOpenAsset&&onOpenAsset(m.asset),style:{background:"none",border:"none",color:"#93C5FD",cursor:"pointer",padding:0,marginInlineStart:6,fontSize:"0.8rem",textDecoration:"underline"}},
+            t(m.change<0?"mv_for_dev":"mv_back_from",{d:m.asset+((assets.find(a=>a.id===m.asset)||{}).model?" · "+assets.find(a=>a.id===m.asset).model:"")})),
+          m.ticket&&e("span",{style:{color:"#8A8583",fontSize:"0.78rem",marginInlineStart:6}},"· "+m.ticket)),
         e("span",{style:{color:"#8A8583",fontSize:"0.75rem"}},(m.by?pname(m.by)+" · ":"")+fmtDate(m.ts)+" · "+t("qty_now",{n:m.after}))))),
     e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:18,flexWrap:"wrap"}},
       isLeadRole(role)&&e("button",{onClick:onDelete,style:{...BS,color:"#FCA5A5"}},"🗑 "+t("delete")),
@@ -1814,6 +1899,8 @@ function App(){
   const [assets,setAssets]=useState([]), [assetSel,setAssetSel]=useState(null), [assetEd,setAssetEd]=useState(null), [assetDel,setAssetDel]=useState(null);
   const [aBusy,setABusy]=useState(false), [aErr,setAErr]=useState(""); const [assetAlloc,setAssetAlloc]=useState(null);
   const [stock,setStock]=useState([]), [stockSel,setStockSel]=useState(null), [stockEd,setStockEd]=useState(null), [stockDel,setStockDel]=useState(null);
+  /* Stock ↔ devices: part being returned, refresh counter for the device window, specs reminder after a spare part goes in. */
+  const [retPart,setRetPart]=useState(null), [devRev,setDevRev]=useState(0), [specAsk,setSpecAsk]=useState(null);
   const [prs,setPrs]=useState([]), [prSel,setPrSel]=useState(null), [prEd,setPrEd]=useState(null), [prDel,setPrDel]=useState(null);
   const [view,setView]=useState(null);
   const [adminAt,setAdminAt]=useState(null);   // weekly report → open a given Admin Console tab
@@ -1929,7 +2016,8 @@ function App(){
       e("div",{className:"main-pad",style:{padding:"22px 26px",maxWidth:1260}},body)),
     selT&&e(Drawer,{tk:selT,me,role,onClose:()=>setSel(null),onChanged,toast}),
     assetSel&&!assetEd&&!assetAlloc&&assets.find(a=>a.id===assetSel)&&e(AssetModal,{a:assets.find(a=>a.id===assetSel),role,tickets,onClose:()=>setAssetSel(null),
-      onOpenTicket:id=>{setAssetSel(null);setSel(id);},onEdit:()=>{setAErr("");setAssetEd({isNew:false,item:assets.find(a=>a.id===assetSel)});},onDelete:()=>setAssetDel(assetSel),onAllocate:()=>setAssetAlloc(assetSel)}),
+      onOpenTicket:id=>{setAssetSel(null);setSel(id);},onEdit:()=>{setAErr("");setAssetEd({isNew:false,item:assets.find(a=>a.id===assetSel)});},onDelete:()=>setAssetDel(assetSel),onAllocate:()=>setAssetAlloc(assetSel),
+      rev:devRev,onOpenStock:id=>{ if(stock.some(i=>i.id===id)){ setAssetSel(null); setStockSel(id); } },onReturnPart:p=>setRetPart(p)}),
     assetAlloc&&assets.find(a=>a.id===assetAlloc)&&e(AllocateModal,{a:assets.find(a=>a.id===assetAlloc),assets,onClose:()=>setAssetAlloc(null),onDone:async(d,swapped)=>{
       setAssets(await api("allocate-asset",d)); setAssetAlloc(null); toast(t(swapped?"toast_swapped":"toast_allocated")); api("bootstrap").then(setCfg).catch(()=>{}); }}),
     assetEd&&e(AssetEditor,{a0:assetEd.item,isNew:assetEd.isNew,busy:aBusy,err:aErr,onClose:()=>setAssetEd(null),onSave:async a=>{
@@ -1940,7 +2028,11 @@ function App(){
     assetDel&&e(DeleteDeviceModal,{id:assetDel,busy:aBusy,onClose:()=>setAssetDel(null),onYes:async reason=>{
       setABusy(true); try{ setAssets(await api("delete-asset",{id:assetDel,reason})); setAssetSel(null); toast(t("toast_device_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setAssetDel(null); } }}),
     selStock&&!stockEd&&e(StockModal,{it:selStock,role,onClose:()=>setStockSel(null),onEdit:()=>{setAErr("");setStockEd({isNew:false,item:selStock});},onDelete:()=>setStockDel(selStock),
-      onAdjust:async(change,reason,extra)=>{ setStock(await api("adjust-stock",{id:selStock.id,change,reason,...(extra||{})})); toast(t("toast_adjusted")); },
+      assets,tickets,onOpenAsset:id=>{ if(assets.some(a=>a.id===id)){ setStockSel(null); setAssetSel(id); } },
+      onAdjust:async(change,reason,extra)=>{ const it=selStock; setStock(await api("adjust-stock",{id:it.id,change,reason,...(extra||{})})); toast(t("toast_adjusted"));
+        /* Specs reminder: a spare part went into a laptop / PC / handheld → offer to update its RAM / Storage. */
+        const dv=extra&&extra.assetId&&assets.find(a=>a.id===extra.assetId);
+        if(dv&&it.category==="spare_parts"&&specKind(dv.type)) setSpecAsk({id:dv.id,item:it.name+" × "+(-change)}); },
       onAddSerials:async list=>{ setStock(await api("add-serials",{id:selStock.id,serials:list})); toast(t("saved")); },
       onRemoveSerial:async id=>{ setStock(await api("remove-serial",{serialId:id})); toast(t("saved")); },
       onRequest:()=>{ const i=selStock, need=i.min!=null?Math.max(1,i.min*2-i.quantity):1; setStockSel(null); setAErr(""); go("purchases");
@@ -1950,6 +2042,10 @@ function App(){
       try{ const before=new Set(stock.map(x=>x.id)); const list=await api("save-stock-item",{item:it,isNew:stockEd.isNew}); setStock(list);
         const id=stockEd.isNew?(list.find(x=>!before.has(x.id))||{}).id:it.id; setStockEd(null); setStockSel(id||null); toast(t("toast_item_saved")); }
       catch(x){ setAErr(x.message); } finally{ setABusy(false); } }}),
+    /* Opened from the Stock or device window, so drawn after them (on top). */
+    retPart&&e(ReturnPartModal,{p:retPart,onClose:()=>setRetPart(null),onDone:async d=>{ setStock(await api("return-part",d)); setRetPart(null); setDevRev(x=>x+1); toast(t("toast_part_back")); }}),
+    specAsk&&assets.find(a=>a.id===specAsk.id)&&e(SpecAskModal,{a:assets.find(a=>a.id===specAsk.id),item:specAsk.item,onClose:()=>setSpecAsk(null),
+      onSave:async a=>{ setAssets(await api("save-asset",{isNew:false,asset:a})); setSpecAsk(null); toast(t("toast_device_saved")); }}),
     stockDel&&e(Confirm,{text:t("confirm_delete_item",{n:stockDel.name}),busy:aBusy,onClose:()=>setStockDel(null),onYes:async()=>{
       setABusy(true); try{ setStock(await api("delete-stock-item",{id:stockDel.id})); setStockSel(null); toast(t("toast_item_deleted")); }catch(x){ toast(x.message,"error"); } finally{ setABusy(false); setStockDel(null); } }}),
     selPR&&!prEd&&e(PRModal,{p:selPR,me,role,stock,onClose:()=>setPrSel(null),onAct:prAct,onEdit:()=>{setAErr("");setPrEd({item:selPR});},onDelete:()=>setPrDel(selPR.id),

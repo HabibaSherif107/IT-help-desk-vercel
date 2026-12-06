@@ -276,6 +276,8 @@ async function loadConfig(viewer, roleOverride) {
     empPriorities: listMap(settings.lists.empPriorities), lists: role === "admin" ? settings.lists : undefined,
     stockCategories: listMap(settings.lists.stockCategories), stockStatuses: STOCK_STATUSES, prStatuses: PR_STATUSES,
     myAssets: (myAssetRows || []).filter(a => a.status !== "retired").map(shapeAsset),
+    // Stock ↔ devices (schema.sql section 34) is switched on once its columns exist.
+    stockLinks: isIT(role) ? !(await supabase.from("stock_movements").select("asset_id, ticket_id, return_of").limit(1)).error : false,
     greeting: settings.greeting, heroSub: settings.heroSub,
     prio: settings.prio, impacts: settings.impacts, urgencies: settings.urgencies, matrix: settings.matrix, statuses: settings.statuses,
     depts,

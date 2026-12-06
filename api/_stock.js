@@ -24,6 +24,20 @@ function shapeItem(r, serials) {
     serials: (serials || []).filter(x => x.item_id === r.id).sort((a, b) => new Date(a.added_at) - new Date(b.added_at)).map(x => ({ id: x.id, serial: x.serial })),
     notes: r.notes || "", status: stockStatus(Number(r.quantity), min), created: ms(r.created_at), updated: ms(r.updated_at) };
 }
+// ── Stock ↔ devices (schema.sql section 34) ───────────────────
+// A part taken out for a device is written into the device's history (section 33) and, with a ticket, the ticket's history.
+async function deviceHistory(row) { const r = await supabase.from("asset_history").insert(row); if (r.error) console.error("asset history:", r.error.message); }
+async function ticketNote(ticketId, actorId, en, ar) {
+  await supabase.from("ticket_events").insert({ ticket_id: ticketId, actor_id: actorId, type: "part", detail: JSON.stringify({ en: str(en, 400), ar: str(ar, 400) }) });
+}
+// How many of an "out" movement are still in the device (taken out minus returned).
+async function outstanding(mv) {
+  const back = check(await supabase.from("stock_movements").select("change, serials").eq("return_of", mv.id)) || [];
+  const n = -mv.change - back.reduce((s, b) => s + b.change, 0);
+  const gone = new Set(back.flatMap(b => b.serials || []).map(x => String(x).toLowerCase()));
+  return { n, serials: (mv.serials || []).filter(x => !gone.has(String(x).toLowerCase())) };
+}
+
 async function listStock() {
   const [rows, serials] = await Promise.all([supabase.from("stock_items").select("*").order("name").then(check), inStockSerials()]);
   return (rows || []).map(r => shapeItem(r, serials));
@@ -122,7 +136,7 @@ async function emailPR(kind, pr, to, extra = {}) {
 // Returns null when the action isn't a stock / purchase-request action.
 async function handle(action, { body, viewer, role, me }) {
   const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "add-serials", "remove-serial", "delete-stock-item",
-    "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
+    "asset-parts", "return-part", "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
   if (!ACTIONS.includes(action)) return null;
   if (!isIT(role)) return bad("Only the IT team can use stock and purchase requests.", 403);
 
@@ -132,7 +146,8 @@ async function handle(action, { body, viewer, role, me }) {
   if (action === "stock-history") {
     const rows = check(await supabase.from("stock_movements").select("*").eq("item_id", str(body.id, 40))) || [];
     return { body: rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .map(m => ({ change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at), serials: m.serials || [] })) };
+      .map(m => ({ change: m.change, after: m.quantity_after, reason: m.reason || "", by: m.actor_id, pr: m.pr_id, ts: ms(m.created_at), serials: m.serials || [],
+        asset: m.asset_id || null, ticket: m.ticket_id || null, returnOf: m.return_of || null })) };
   }
 
   if (action === "save-stock-item") {
@@ -173,6 +188,20 @@ async function handle(action, { body, viewer, role, me }) {
     if (after < 0) return bad(`Only ${item.quantity} in stock.`);
     const mine = (await inStockSerials()).filter(x => x.item_id === item.id);
     let moved = [];
+    // Optional: the device the items go into / with, and the ticket they're for (taking out only).
+    let dev = null, tk = null;
+    if (change < 0 && (body.assetId || body.ticketId)) {
+      if (body.ticketId) {
+        tk = check(await supabase.from("tickets").select("id, title, asset_id").eq("id", str(body.ticketId, 40)).maybeSingle());
+        if (!tk) return bad("That ticket doesn't exist.");
+      }
+      const devId = body.assetId ? str(body.assetId, 40) : (tk && tk.asset_id) || null;
+      if (tk && tk.asset_id && devId && tk.asset_id !== devId) return bad("That ticket is about a different device.");
+      if (devId) {
+        dev = check(await supabase.from("assets").select("id, model, serial").eq("id", devId).maybeSingle());
+        if (!dev) return bad("That device doesn't exist (it may have been deleted).");
+      }
+    }
     if (change > 0) {   // adding: optionally the serial numbers of the new units
       const sn = await takeSerials(body.serials);
       if (sn.error) return bad(sn.error);
@@ -185,11 +214,61 @@ async function handle(action, { body, viewer, role, me }) {
       if (pick.length !== ids.length) return bad("Some of the chosen serial numbers aren't in stock for this item.");
       if (pick.length > -change) return bad(`You chose ${pick.length} serial numbers but are taking out ${-change}.`);
       if (mine.length - pick.length > after) return bad(`${mine.length} units have serial numbers: choose which ${mine.length - after} ${mine.length - after === 1 ? "is" : "are"} leaving.`);
-      for (const x of pick) check(await supabase.from("stock_serials").update({ in_stock: false, out_at: nowIso(), out_by: viewer.id, out_reason: reason }).eq("id", x.id));
+      for (const x of pick) check(await supabase.from("stock_serials").update({ in_stock: false, out_at: nowIso(), out_by: viewer.id, out_reason: reason, ...(dev ? { asset_id: dev.id } : {}) }).eq("id", x.id));
       moved = pick.map(x => x.serial);
     }
     check(await supabase.from("stock_items").update({ quantity: after, updated_at: nowIso() }).eq("id", item.id));
-    await supabase.from("stock_movements").insert({ item_id: item.id, change, quantity_after: after, reason, actor_id: viewer.id, ...(moved.length ? { serials: moved } : {}) });
+    check(await supabase.from("stock_movements").insert({ item_id: item.id, change, quantity_after: after, reason, actor_id: viewer.id, ...(moved.length ? { serials: moved } : {}),
+      ...(dev ? { asset_id: dev.id } : {}), ...(tk ? { ticket_id: tk.id } : {}) }));
+    const what = `${item.name} × ${-change}${moved.length ? " (SN " + moved.join(", ") + ")" : ""}`;
+    if (dev) await deviceHistory({ asset_id: dev.id, asset_label: dev.model + (dev.serial ? " · SN " + dev.serial : ""), kind: "part_out", note: reason, actor_id: viewer.id, actor_name: viewer.name,
+      changes: [{ f: "part", from: null, to: { id: item.id, name: item.name, qty: -change, serials: moved, ticket: tk ? tk.id : null } }] });
+    if (tk) await ticketNote(tk.id, viewer.id, `Part used: ${what} (from stock)`, `قطعة مستخدمة: ${what} (من المخزون)`);
+    return { body: await listStock() };
+  }
+
+  // Everything taken out of Stock for one device, with how many are still in it (IT only, like the rest of Stock).
+  if (action === "asset-parts") {
+    const id = str(body.id, 40);
+    const r = await supabase.from("stock_movements").select("*").eq("asset_id", id);
+    if (r.error) return { body: [] };                                   // section 34 not run yet
+    const outs = (r.data || []).filter(m => m.change < 0), items = check(await supabase.from("stock_items").select("id, name")) || [];
+    const list = [];
+    for (const m of outs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))) {
+      const left = await outstanding(m);
+      list.push({ id: m.id, item: m.item_id, name: (items.find(i => i.id === m.item_id) || {}).name || "(deleted item)", qty: -m.change, left: left.n,
+        serials: m.serials || [], serialsLeft: left.serials, reason: m.reason || "", ticket: m.ticket_id || null, by: m.actor_id, ts: ms(m.created_at) });
+    }
+    return { body: list };
+  }
+
+  // Return a part from a device to Stock (e.g. an old SSD that still works). Needs a reason.
+  if (action === "return-part") {
+    const mv = check(await supabase.from("stock_movements").select("*").eq("id", str(body.movementId, 40)).maybeSingle());
+    if (!mv || mv.change >= 0 || !mv.asset_id) return bad("That part wasn't taken out for a device.", 404);
+    const item = check(await supabase.from("stock_items").select("*").eq("id", mv.item_id).maybeSingle());
+    if (!item) return bad("That stock item no longer exists.");
+    const reason = str(body.reason, 200).trim(), n = int(body.qty);
+    if (!reason) return bad("Say why it's being returned.");
+    const left = await outstanding(mv);
+    if (!Number.isInteger(n) || n < 1) return bad("Enter how many to return.");
+    if (n > left.n) return bad(`Only ${left.n} of this part ${left.n === 1 ? "is" : "are"} still in the device.`);
+    const want = Array.isArray(body.serials) ? body.serials.map(x => str(x, 80)) : [];
+    if (want.some(x => !left.serials.includes(x))) return bad("Some of the chosen serial numbers aren't in the device.");
+    if (want.length > n) return bad(`You chose ${want.length} serial numbers but are returning ${n}.`);
+    if (left.serials.length - want.length > left.n - n) return bad(`Choose which serial number${n === 1 ? " is" : "s are"} coming back.`);
+    const outUnits = want.length ? (check(await supabase.from("stock_serials").select("id, serial").eq("item_id", item.id).eq("in_stock", false)) || []) : [];
+    for (const sn of want) {
+      const u = outUnits.filter(x => String(x.serial).toLowerCase() === sn.toLowerCase());
+      if (u[0]) check(await supabase.from("stock_serials").update({ in_stock: true, out_at: null, out_by: null, out_reason: null, asset_id: null }).eq("id", u[0].id));
+      else check(await supabase.from("stock_serials").insert({ item_id: item.id, serial: sn, added_by: viewer.id }));
+    }
+    const after = Number(item.quantity) + n;
+    check(await supabase.from("stock_items").update({ quantity: after, updated_at: nowIso() }).eq("id", item.id));
+    check(await supabase.from("stock_movements").insert({ item_id: item.id, change: n, quantity_after: after, reason, actor_id: viewer.id, asset_id: mv.asset_id, return_of: mv.id, ...(want.length ? { serials: want } : {}) }));
+    const dev = check(await supabase.from("assets").select("id, model, serial").eq("id", mv.asset_id).maybeSingle());
+    await deviceHistory({ asset_id: mv.asset_id, asset_label: dev ? dev.model + (dev.serial ? " · SN " + dev.serial : "") : null, kind: "part_back", note: reason, actor_id: viewer.id, actor_name: viewer.name,
+      changes: [{ f: "part", from: null, to: { id: item.id, name: item.name, qty: n, serials: want, ticket: null } }] });
     return { body: await listStock() };
   }
 
