@@ -402,13 +402,21 @@ async function tests() {
   }
   ok(hh && hh.specs.battery === "3735 mAh" && hh.specs.androidNow === "Android 10" && hh.specs.androidUp === "Android 11" && hh.specs.recommendation === "replace_1y" && !hh.specs.win11, "handheld specs: battery + current / upgradeable Android, no Windows 11 field");
   ok((await call("karim@dar.test", "allocate-asset", { id: hh.id, to: P["sara@dar.test"].id })).status === 400, "handhelds aren't handed over through Allocate");
+  {
+    await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, holder: { en: "Mahmoud Ali Hassan", ar: "محمود علي حسن", sector: "chipsy" }, specs: { ...hh.specs, ram: "6 GB" } } });
+    const hx = (await call("karim@dar.test", "asset-history", { id: hh.id })).body;
+    const ho = hx.find(h => h.kind === "handover" && h.changes[0].from), edx = hx.find(h => h.kind === "edited");
+    ok(ho && ho.changes[0].from.ar === "أحمد محمد هاني" && ho.changes[0].to.en === "Mahmoud Ali Hassan", "handheld history: typed holder → new typed holder, names kept in both languages");
+    ok(edx && edx.changes.some(c => c.f === "spec.ram" && c.from === "4 GB" && c.to === "6 GB"), "handheld history: spec change RAM 4 GB → 6 GB");
+    ok(hx[hx.length - 1].kind === "added", "history starts with Added");
+  }
   r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, holder: null, status: "in_stock" } });
   const hh2 = r.body.find(a => a.id === hh.id);
   ok(hh2.holder === null && hh2.received === null, "clearing the holder returns the handheld to stock without a received date");
   r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...hh, type: "monitor" } });
   const hh3 = r.body.find(a => a.id === hh.id);
   ok(hh3.holder === null && hh3.specs === null, "changing a handheld to another type clears its holder name and handheld specs");
-  await call("karim@dar.test", "delete-asset", { id: hh.id });
+  await call("hany@dar.test", "delete-asset", { id: hh.id, reason: "test cleanup" });
   ok(dell.location === "" && dell.received === null, "a new device starts with no location and no received date");
   await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "laptop", model: "Spare ThinkPad", status: "in_stock" } });
   const spare = (await call("karim@dar.test", "list-assets")).body.find(a => a.model === "Spare ThinkPad");
@@ -428,9 +436,21 @@ async function tests() {
   const dell2 = r.body.find(a => a.id === dell.id);
   ok(dell2.status === "repair" && dell2.owner === null && dell2.hasWarranty === false && dell2.warranty === null, "IT edits a device (taken in for repair, warranty unticked)");
   ok((await call("karim@dar.test", "delete-asset", { id: spare.id })).status === 403, "agents can't delete devices");
-  ok((await call("omar@dar.test", "delete-asset", { id: dell.id })).status === 400, "a device with tickets can't be deleted (retire it instead)");
-  r = await call("omar@dar.test", "delete-asset", { id: mon.id });
-  ok(r.status === 200 && !r.body.some(a => a.id === mon.id), "IT manager deletes an unused device");
+  ok((await call("omar@dar.test", "delete-asset", { id: mon.id, reason: "Added by mistake" })).status === 403, "IT managers can't delete devices (admins only)");
+  ok((await call("hany@dar.test", "delete-asset", { id: mon.id, reason: "Added by mistake", viewAs: "manager" })).status === 403, "…nor an admin previewing as IT manager");
+  ok((await call("hany@dar.test", "delete-asset", { id: mon.id })).status === 400 && (await call("hany@dar.test", "delete-asset", { id: mon.id, reason: "  x " })).status === 400, "deleting needs a reason");
+  ok((await call("hany@dar.test", "delete-asset", { id: dell.id, reason: "Old" })).status === 400, "a device with tickets can't be deleted (retire it instead)");
+  r = await call("hany@dar.test", "delete-asset", { id: mon.id, reason: "Added by mistake" });
+  ok(r.status === 200 && !r.body.some(a => a.id === mon.id), "admin deletes an unused device with a reason");
+  {
+    const mh = (await call("hany@dar.test", "asset-history", { id: mon.id })).body;
+    ok(mh[0].kind === "deleted" && mh[0].note === "Added by mistake" && mh[0].byName === "hany" && mh.some(h => h.kind === "added"), "a deleted device's history is kept, ending with who deleted it and why");
+    ok((await call("sara@dar.test", "asset-history", { id: dell.id })).status === 403, "only IT can see device history");
+    const dh = (await call("karim@dar.test", "asset-history", { id: dell.id })).body;
+    const ed = dh.find(h => h.kind === "edited"), ret = dh.find(h => h.kind === "returned");
+    ok(ed && ed.changes.some(c => c.f === "status" && c.from === "in_use" && c.to === "repair") && ed.changes.some(c => c.f === "warranty" && c.from === "2025-03-14" && c.to === "none"), "history: an edit lists each changed field, before → after");
+    ok(ret && ret.changes[0].f === "holder" && ret.changes[0].from.en === "Sara Mostafa" && ret.changes[0].to === null, "history: taking the device back from Sara is recorded with her name");
+  }
 
   // ── Location & received date ─────────────────────────────────
   ok(cfg.assetLocations.kafr_el_sheikh.en === "Kafr El Sheikh" && cfg.assetLocations.beheira.ar === "البحيرة / دمنهور" && Object.keys(cfg.assetLocations).length === 4, "the four sites come with the app config (English & Arabic)");
@@ -472,7 +492,11 @@ async function tests() {
   ok(la.owner === P["mona@dar.test"].id && la.location === "beheira" && la.received === "2026-11-01", "swap: Lenovo A goes to Mona (Beheira) with the entered date");
   ok(lb.owner === P["sara@dar.test"].id && lb.location === "abis", "swap: Mona's Lenovo B goes to Sara, at Sara's location (Abis)");
   r = await call("karim@dar.test", "asset-history", { id: lenA.id });
-  ok(r.body.length === 2 && r.body[0].from === P["sara@dar.test"].id && r.body[0].to === P["mona@dar.test"].id && r.body[0].note === "Faulty keyboard" && r.body[1].from === null, "allocation history: IT stock → Sara → Mona, with the note");
+  {
+    const moves = r.body.filter(h => h.kind === "handover" || h.kind === "returned"), c0 = moves[0].changes.find(c => c.f === "holder");
+    ok(moves.length === 2 && c0.from.en === "Sara Mostafa" && c0.to.en === "mona" && moves[0].note === "Faulty keyboard" && moves[1].changes.find(c => c.f === "holder").from === null
+      && moves[0].changes.some(c => c.f === "location" && c.to === "beheira"), "device history: IT stock → Sara → Mona, with the note and the new location");
+  }
   ok((await call("karim@dar.test", "asset-history", { id: lenB.id })).body[0].note === "Faulty keyboard", "the swapped device's history records the swap too");
   r = await call("karim@dar.test", "allocate-asset", { id: lenA.id, to: null });
   la = r.body.find(a => a.id === lenA.id);
@@ -961,7 +985,7 @@ async function tests() {
   r = await call("karim@dar.test", "save-asset", { isNew: true, asset: { type: "laptop", model: "Report Laptop", status: "in_stock" } });
   const rl = r.body.find(a => a.model === "Report Laptop");
   await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...rl, status: "repair" } });
-  await call("omar@dar.test", "delete-asset", { id: rl.id });
+  await call("hany@dar.test", "delete-asset", { id: rl.id, reason: "Report test" });
   r = await call("karim@dar.test", "save-stock-item", { isNew: true, item: { name: "Report Mouse", category: "accessories", quantity: 4 } });
   const rmouse = r.body.find(i => i.name === "Report Mouse");
   await call("karim@dar.test", "adjust-stock", { id: rmouse.id, change: -1, reason: "Given to Sara" });
@@ -977,6 +1001,22 @@ async function tests() {
   ok(r.status === 200 && rep.entries.length > 20, "the report gathers this week's changes into one list");
   ok(has("tickets", /IT-\d+ “.+”: Ticket created/) && has("tickets", /Escalated/), "tickets: created, escalated, … (from ticket history, with the title)");
   ok(has("assets", new RegExp("Added device " + rl.id)) && has("assets", new RegExp("Edited device " + rl.id + ".*repair")) && has("assets", new RegExp("Deleted device " + rl.id)), "devices: added, edited (status change) and deleted");
+  {
+    // Device history: running schema.sql section 33 on a live system copies the old hand-overs and logged changes in, once.
+    const lenA = (await pool.query("select id from assets where model = 'Lenovo A'")).rows[0].id;
+    const before = (await pool.query("select count(*)::int n from asset_history")).rows[0].n;
+    await pool.query("delete from asset_history");                       // as if section 33 had never been run
+    await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
+    const copied = (await pool.query("select count(*)::int n from asset_history")).rows[0].n;
+    await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
+    const again = (await pool.query("select count(*)::int n from asset_history")).rows[0].n;
+    const lh = (await call("karim@dar.test", "asset-history", { id: lenA })).body;
+    ok(before > 0 && copied > 0 && copied === again, "old device changes are copied into the history once (re-running schema.sql adds nothing)");
+    ok(lh.some(h => h.kind === "handover" && h.changes[0].to && h.changes[0].to.en === "mona") && lh.some(h => h.kind === "added" && /Added device/.test(h.note)), "copied history: old hand-overs (with names) and old log lines");
+    await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...(await call("karim@dar.test", "list-assets")).body.find(a => a.id === lenA), notes: "after copy" } });
+    await pool.query(fs.readFileSync(ROOT + "/schema.sql", "utf8"));
+    ok((await pool.query("select count(*)::int n from asset_history")).rows[0].n === again + 1, "once new history exists, later log lines aren't copied again");
+  }
   ok(has("assets", /→/), "devices handed over / returned (from the hand-over history)");
   ok(has("stock", /Added stock item Report Mouse/) && has("stock", /Report Mouse: -1 \(now 3\) — Given to Sara/), "stock: item added and quantity changes with the reason");
   ok(has("purchases", new RegExp(rpr + ": submitted for approval · 100.00 EGP")) && has("purchases", new RegExp(rpr + ": approved")), "purchase requests: created, submitted, approved (with the total)");

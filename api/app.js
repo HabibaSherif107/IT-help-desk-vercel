@@ -28,6 +28,35 @@ async function addEvent(ticketId, actorId, type, detail) {
   await supabase.from("ticket_events").insert({ ticket_id: ticketId, actor_id: actorId, type, detail: d });
 }
 const ev = (en, ar) => ({ en, ar });
+
+// ── Device history (schema.sql section 33) ────────────────────
+// One timeline per device, whoever holds it. Each row: kind + the fields that changed (before → after).
+// Writing never blocks a save: until section 33 is run the insert fails quietly and is skipped.
+async function logAssetHistory(rows) {
+  if (!rows.length) return;
+  const r = await supabase.from("asset_history").insert(rows);
+  if (r.error) console.error("asset history:", r.error.message);
+}
+// Who holds the device, as names at that moment (so the history still reads right after renames).
+function holderSnap(row, members) {
+  if (!row) return null;
+  if (row.owner_id) { const m = members.find(x => x.id === row.owner_id); return { en: m ? m.name : "?", ar: m ? (m.name_ar || "") : "" }; }
+  if (row.holder_name || row.holder_name_ar) return { en: row.holder_name || "", ar: row.holder_name_ar || "" };
+  return null;
+}
+const sameHolder = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+const dval = v => v == null || v === "" ? null : (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+// Field-by-field differences between two device rows (holder handled separately).
+function assetDiff(a, b) {
+  const out = [], add = (f, x, y) => { x = x == null || x === "" ? null : x; y = y == null || y === "" ? null : y; if (JSON.stringify(x) !== JSON.stringify(y)) out.push({ f, from: x, to: y }); };
+  add("type", a.type, b.type); add("model", a.model, b.model); add("serial", a.serial, b.serial); add("status", a.status, b.status);
+  add("location", a.location, b.location); add("purchased", dval(a.purchased_on), dval(b.purchased_on));
+  add("warranty", a.has_warranty ? dval(a.warranty_end) || "none" : "none", b.has_warranty ? dval(b.warranty_end) || "none" : "none");
+  add("emp_priority", a.emp_priority, b.emp_priority); add("sector", a.holder_sector, b.holder_sector); add("notes", a.notes, b.notes);
+  const sa = a.specs || {}, sb = b.specs || {};
+  for (const k of [...new Set([...Object.keys(sa), ...Object.keys(sb)])]) add("spec." + k, sa[k], sb[k]);
+  return out;
+}
 const nameOf = (members, id) => (members.find(m => m.id === id) || {}).name || "—";
 const short = s => (s.length > 160 ? s.slice(0, 157) + "…" : s);
 async function getEvents(ids) {
@@ -261,12 +290,26 @@ module.exports = async function handler(req, res) {
       if (body.isNew) {
         const newId = check(await supabase.rpc("next_asset_id"));   // devices are numbered automatically
         check(await supabase.from("assets").insert({ ...row, id: newId }));
+        const label = row.model + (row.serial ? " · SN " + row.serial : ""), hs = holderSnap(row, members);
+        await logAssetHistory([{ asset_id: newId, asset_label: label, kind: "added", changes: [], actor_id: viewer.id, actor_name: viewer.name },
+          ...(hs ? [{ asset_id: newId, asset_label: label, kind: "handover", changes: [{ f: "holder", from: null, to: hs }, ...(row.received_on ? [{ f: "received", from: null, to: row.received_on }] : [])], actor_id: viewer.id, actor_name: viewer.name }] : [])]);
         await IT.logActivity(viewer.id, "assets", "added", newId, `Added device ${newId} · ${row.model}`, `أضاف جهاز ${newId} · ${row.model}`);
         if (owner) await supabase.from("asset_events").insert({ asset_id: newId, from_id: null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
       } else {
         const existing = prev;
         if (!existing) return fail(res, 404, "Device not found.");
         check(await supabase.from("assets").update(row).eq("id", existing.id));
+        {
+          const after = { ...existing, ...row }, label = row.model + (row.serial ? " · SN " + row.serial : "");
+          const h0 = holderSnap(existing, members), h1 = holderSnap(after, members), moved = !sameHolder(h0, h1);
+          const diff = assetDiff(existing, after);
+          if (!moved && dval(existing.received_on) !== dval(after.received_on)) diff.push({ f: "received", from: dval(existing.received_on), to: dval(after.received_on) });
+          const hist = [];
+          if (moved) hist.push({ asset_id: existing.id, asset_label: label, kind: h1 ? "handover" : "returned", actor_id: viewer.id, actor_name: viewer.name,
+            changes: [{ f: "holder", from: h0, to: h1 }, ...(h1 && after.received_on ? [{ f: "received", from: null, to: dval(after.received_on) }] : [])] });
+          if (diff.length) hist.push({ asset_id: existing.id, asset_label: label, kind: row.status === "retired" && existing.status !== "retired" ? "retired" : "edited", changes: diff, actor_id: viewer.id, actor_name: viewer.name });
+          await logAssetHistory(hist);
+        }
         const stTxt = existing.status !== row.status ? ` (status: ${existing.status} → ${row.status})` : "";
         await IT.logActivity(viewer.id, "assets", row.status === "retired" && existing.status !== "retired" ? "retired" : "edited", existing.id, `Edited device ${existing.id} · ${row.model}${stTxt}`, `عدّل الجهاز ${existing.id} · ${row.model}${stTxt}`);
         if ((existing.owner_id || null) !== owner) await supabase.from("asset_events").insert({ asset_id: existing.id, from_id: existing.owner_id || null, to_id: owner, received_on: row.received_on, actor_id: viewer.id });
@@ -304,6 +347,15 @@ module.exports = async function handler(req, res) {
       check(await supabase.from("assets").update({ owner_id: to, received_on: received, location: loc,
         emp_priority: to ? (body.empPriority !== undefined ? (body.empPriority || null) : (other ? other.emp_priority : null)) : null,
         status: to ? (dev.status === "in_stock" ? "in_use" : dev.status) : (dev.status === "in_use" ? "in_stock" : dev.status), updated_at: nowIso() }).eq("id", dev.id));
+      {
+        const lbl = x => x.model + (x.serial ? " · SN " + x.serial : ""), locCh = (loc || null) !== (dev.location || null) ? [{ f: "location", from: dev.location || null, to: loc || null }] : [];
+        const hTo = to ? holderSnap({ owner_id: to }, members) : null;
+        const hist = [{ asset_id: dev.id, asset_label: lbl(dev), kind: to ? "handover" : "returned", note, actor_id: viewer.id, actor_name: viewer.name,
+          changes: [{ f: "holder", from: holderSnap(dev, members), to: hTo }, ...(received ? [{ f: "received", from: null, to: received }] : []), ...locCh] }];
+        if (other) hist.push({ asset_id: other.id, asset_label: lbl(other), kind: "handover", note: note || "Swap", actor_id: viewer.id, actor_name: viewer.name,
+          changes: [{ f: "holder", from: holderSnap(other, members), to: holderSnap(dev, members) }, ...(received ? [{ f: "received", from: null, to: received }] : [])] });
+        await logAssetHistory(hist);
+      }
       await supabase.from("asset_events").insert({ asset_id: dev.id, from_id: dev.owner_id || null, to_id: to, received_on: received, note, actor_id: viewer.id });
       if (other) {
         // the swapped device goes to the previous holder, at the previous holder's location
@@ -315,18 +367,29 @@ module.exports = async function handler(req, res) {
     }
     if (action === "asset-history") {
       if (!isIT(role)) return fail(res, 403, "Only IT can see device history.");
-      const rows = check(await supabase.from("asset_events").select("*").eq("asset_id", str(body.id, 40))) || [];
+      const id = str(body.id, 40);
+      const h = await supabase.from("asset_history").select("*").eq("asset_id", id);
+      if (!h.error) return res.status(200).json((h.data || []).sort((x, y) => new Date(y.created_at) - new Date(x.created_at) || (x.kind === "added") - (y.kind === "added"))
+        .map(r => ({ kind: r.kind, changes: Array.isArray(r.changes) ? r.changes : [], note: r.note || "", noteAr: r.note_ar || "", by: r.actor_id, byName: r.actor_name || "", ts: new Date(r.created_at).getTime() })));
+      // Before section 33 is run: the old hand-over list, in the same shape.
+      const members = await IT.loadUsers(), nm = uid => { const m = uid && members.find(x => x.id === uid); return m ? { en: m.name, ar: m.name_ar || "" } : null; };
+      const rows = check(await supabase.from("asset_events").select("*").eq("asset_id", id)) || [];
       return res.status(200).json(rows.sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
-        .map(r => ({ from: r.from_id, to: r.to_id, received: IT.dateStr(r.received_on), note: r.note || "", by: r.actor_id, ts: new Date(r.created_at).getTime() })));
+        .map(r => ({ kind: r.to_id ? "handover" : "returned", changes: [{ f: "holder", from: nm(r.from_id), to: nm(r.to_id) }, ...(r.received_on ? [{ f: "received", from: null, to: IT.dateStr(r.received_on) }] : [])],
+          note: r.note || "", noteAr: "", by: r.actor_id, byName: "", ts: new Date(r.created_at).getTime() })));
     }
     if (action === "delete-asset") {
-      if (!isLead(role)) return fail(res, 403, "Only the IT manager or an admin can delete devices.");
-      const tag = str(body.id, 40);
+      if (role !== "admin") return fail(res, 403, "Only an admin can delete devices.");
+      const tag = str(body.id, 40), reason = str(body.reason, 300).trim();
+      if (reason.length < 3) return fail(res, 400, "Say why the device is being deleted.");
       const used = check(await supabase.from("tickets").select("id").eq("asset_id", tag).limit(1)) || [];
       if (used.length) return fail(res, 400, "This device has tickets. Set its status to Retired instead.");
-      const gone = check(await supabase.from("assets").select("id, model").eq("id", tag).maybeSingle());
+      const gone = check(await supabase.from("assets").select("id, model, serial").eq("id", tag).maybeSingle());
+      if (!gone) return fail(res, 404, "Device not found.");
+      // The history is kept after deletion (no link to the deleted row), ending with who deleted it and why.
+      await logAssetHistory([{ asset_id: tag, asset_label: gone.model + (gone.serial ? " · SN " + gone.serial : ""), kind: "deleted", note: reason, changes: [], actor_id: viewer.id, actor_name: viewer.name }]);
       check(await supabase.from("assets").delete().eq("id", tag));
-      if (gone) await IT.logActivity(viewer.id, "assets", "deleted", tag, `Deleted device ${tag} · ${gone.model}`, `حذف الجهاز ${tag} · ${gone.model}`);
+      await IT.logActivity(viewer.id, "assets", "deleted", tag, `Deleted device ${tag} · ${gone.model} — reason: ${reason}`, `حذف الجهاز ${tag} · ${gone.model} — السبب: ${reason}`);
       const rows = check(await supabase.from("assets").select("*").order("id")) || [];
       return res.status(200).json(rows.map(IT.shapeAsset));
     }

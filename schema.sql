@@ -471,3 +471,55 @@ alter table purchase_requests add column if not exists cancel_note  text;
 alter table assets add column if not exists holder_name    text;
 alter table assets add column if not exists holder_name_ar text;
 alter table assets add column if not exists holder_sector  text;   -- company sector of the typed holder (Lists → Sectors)
+
+-- ════════════════════════════════════════════════════════════
+-- 33. Device history (upgrade-safe). One timeline per device, whoever holds it: added, handed over
+--     (system users and typed handheld holders), returned to IT, every field changed (before → after),
+--     retired, deleted (with the admin's reason). Rows have no link to assets(id), so a deleted
+--     device's history is kept. Old hand-overs and old logged device changes are copied in once.
+-- ════════════════════════════════════════════════════════════
+create table if not exists asset_history (
+  id          uuid primary key default gen_random_uuid(),
+  asset_id    text not null,
+  asset_label text,                                   -- model · serial at that time
+  kind        text not null,                          -- added | handover | returned | edited | retired | deleted | legacy
+  changes     jsonb not null default '[]'::jsonb,     -- [{ "f": "spec.ram", "from": "8 GB", "to": "16 GB" }, …]
+  note        text,
+  note_ar     text,
+  actor_id    uuid references users(id) on delete set null,
+  actor_name  text,
+  legacy_ref  text unique,                            -- set on rows copied from the old logs (so copying runs once)
+  created_at  timestamptz not null default now()
+);
+alter table asset_history enable row level security;
+create index if not exists asset_history_asset on asset_history (asset_id, created_at);
+
+-- Copy old hand-overs (only those from before the new history started).
+insert into asset_history (asset_id, asset_label, kind, changes, note, actor_id, actor_name, legacy_ref, created_at)
+select e.asset_id,
+       a.model || coalesce(' · SN ' || a.serial, ''),
+       case when e.to_id is null then 'returned' else 'handover' end,
+       jsonb_build_array(jsonb_build_object('f', 'holder',
+         'from', case when fu.id is null then null else jsonb_build_object('en', fu.name, 'ar', '') end,
+         'to',   case when tu.id is null then null else jsonb_build_object('en', tu.name, 'ar', '') end))
+       || case when e.received_on is null then '[]'::jsonb
+               else jsonb_build_array(jsonb_build_object('f', 'received', 'from', null, 'to', to_char(e.received_on, 'YYYY-MM-DD'))) end,
+       e.note, e.actor_id, au.name, 'ev:' || e.id, e.created_at
+  from asset_events e
+  left join assets a  on a.id  = e.asset_id
+  left join users  fu on fu.id = e.from_id
+  left join users  tu on tu.id = e.to_id
+  left join users  au on au.id = e.actor_id
+ where e.created_at < coalesce((select min(created_at) from asset_history where legacy_ref is null), now() + interval '1 day')
+on conflict (legacy_ref) do nothing;
+
+-- Copy old logged device changes (added / edited / retired / deleted). They only say what the log said then.
+insert into asset_history (asset_id, kind, changes, note, note_ar, actor_id, actor_name, legacy_ref, created_at)
+select l.ref,
+       case when l.action in ('added', 'retired', 'deleted') then l.action else 'legacy' end,
+       '[]'::jsonb, l.en, l.ar, l.actor_id, au.name, 'log:' || l.id, l.created_at
+  from activity_log l
+  left join users au on au.id = l.actor_id
+ where l.area = 'assets' and l.ref is not null and l.action in ('added', 'edited', 'retired', 'deleted')
+   and l.created_at < coalesce((select min(created_at) from asset_history where legacy_ref is null), now() + interval '1 day')
+on conflict (legacy_ref) do nothing;
