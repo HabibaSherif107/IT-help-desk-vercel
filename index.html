@@ -827,7 +827,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const warnN=live.filter(warnSoon).length;
   const cell={minWidth:0,overflowWrap:"anywhere"};
   return e("div",null,
-    e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(118px,1fr))",gap:12,marginBottom:16}},
+    e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12,marginBottom:16}},
       tile("live","",t("total_devices"),live.length),tile("in_use","in_use",t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
       tile("repair","repair",t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null),
       tile("retired","retired",t("retired_kpi"),assets.filter(a=>a.status==="retired").length,"#94A3B8"),
