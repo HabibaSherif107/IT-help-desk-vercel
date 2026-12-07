@@ -888,6 +888,55 @@ async function tests() {
   ok((await call("karim@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 403 && (await call("omar@dar.test", "cancel-pr", { id: r.body.id, note: "x" })).status === 404, "drafts aren't cancelled (their author just deletes them)");
   const crep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
   ok(crep.entries.some(x => x.area === "purchases" && x.action === "cancelled" && x.ref === cpr && /Approved by mistake/.test(x.en) && x.go && x.go.id === cpr) && crep.summary.prsCancelled >= 3, "cancellations are in the Weekly report (clickable) and counted");
+  // ── Partial deliveries (schema.sql section 35) ──
+  {
+    ok((await call("karim@dar.test", "bootstrap")).body.prPartial === true && (await call("sara@dar.test", "bootstrap")).body.prPartial === false, "partial deliveries are on for IT once section 35 exists");
+    r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Partial Mouse", qty: 5, price: 10 }, { name: "Partial Keyboard", qty: 2, price: 20 }] } });
+    const ppr = r.body.id;
+    await call("karim@dar.test", "submit-pr", { id: ppr }); await call("omar@dar.test", "decide-pr", { id: ppr, approve: true }); await call("karim@dar.test", "order-pr", { id: ppr });
+    let pl = (await call("karim@dar.test", "list-prs")).body.find(p => p.id === ppr).lines;
+    const [lm, lk] = pl;
+    ok(lm.lineId && lm.got === 0, "each line has its id and how many arrived (0 so far)");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 0 }, { id: lk.lineId, qty: 0 }] })).status === 400, "receiving nothing is refused");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 6 }] })).status === 400, "can't receive more than was ordered");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 1, serials: ["PM-1", "PM-2"] }] })).status === 400, "can't give more serial numbers than units received");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 2, serials: ["PM-1", "PM-1"] }] })).status === 400, "repeated serial numbers are refused");
+    r = await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 3, serials: ["PM-1", "PM-2"] }, { id: lk.lineId, qty: 0 }] });
+    let pp = r.body.prs.find(p => p.id === ppr), mouse = r.body.items.find(i => i.name === "Partial Mouse");
+    ok(r.status === 200 && pp.status === "partial" && pp.lines[0].got === 3 && pp.lines[1].got === 0, "a partial delivery leaves the request “Partly received”, remembering what arrived");
+    ok(mouse && mouse.quantity === 3 && mouse.serials.length === 2 && !r.body.items.some(i => i.name === "Partial Keyboard"), "…only what arrived goes into stock (with its serial numbers)");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 3 }] })).status === 400, "can't receive more than is still to come");
+    ok((await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 1, serials: ["PM-1"] }] })).status === 400, "a serial number already in stock is refused");
+    ok((await call("omar@dar.test", "cancel-pr", { id: ppr, note: "x" })).status === 400, "a partly received request can't be cancelled (part is already in stock)");
+    // the rest arrives
+    r = await call("karim@dar.test", "receive-pr", { id: ppr, lines: [{ id: lm.lineId, qty: 2 }, { id: lk.lineId, qty: 2 }] });
+    pp = r.body.prs.find(p => p.id === ppr);
+    ok(r.status === 200 && pp.status === "received" && pp.receivedBy === PP["karim@dar.test"].id && r.body.items.find(i => i.name === "Partial Mouse").quantity === 5 && r.body.items.find(i => i.name === "Partial Keyboard").quantity === 2, "receiving the rest completes the request and the stock");
+    const mh = (await call("karim@dar.test", "stock-history", { id: mouse.id })).body;
+    ok(mh.filter(m => m.pr === ppr).length === 2, "each delivery is its own line in the item's quantity history");
+    // closing short
+    r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Short Cable", qty: 4, price: 5 }] } });
+    const spr = r.body.id;
+    await call("karim@dar.test", "submit-pr", { id: spr }); await call("omar@dar.test", "decide-pr", { id: spr, approve: true });
+    const sl = (await call("karim@dar.test", "list-prs")).body.find(p => p.id === spr).lines[0];
+    await call("karim@dar.test", "receive-pr", { id: spr, lines: [{ id: sl.lineId, qty: 1 }] });
+    ok((await call("karim@dar.test", "close-pr-short", { id: spr, note: "Discontinued" })).status === 403, "a technician can't close a partly received request");
+    ok((await call("omar@dar.test", "close-pr-short", { id: spr, note: " " })).status === 400, "closing it needs a reason");
+    ok((await call("omar@dar.test", "close-pr-short", { id: ppr, note: "x" })).status === 400, "only partly received requests can be closed this way");
+    r = await call("omar@dar.test", "close-pr-short", { id: spr, note: "Discontinued by supplier" });
+    pp = r.body.find(p => p.id === spr);
+    ok(r.status === 200 && pp.status === "received" && pp.shortNote === "Discontinued by supplier" && pp.lines[0].got === 1, "the IT manager closes it with a reason; what arrived stays recorded");
+    ok((await call("karim@dar.test", "list-stock")).body.find(i => i.name === "Short Cable").quantity === 1, "…and stock has only what arrived");
+    ok((await call("karim@dar.test", "receive-pr", { id: spr, lines: [{ id: sl.lineId, qty: 1 }] })).status === 400, "a closed request can't be received again");
+    const prep = (await call("hany@dar.test", "weekly-report", { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).body;
+    ok(prep.entries.some(x => x.area === "purchases" && x.ref === ppr && /partly received \(Partial Mouse × 3\); still waiting for Partial Mouse × 2, Partial Keyboard × 2/.test(x.en))
+      && prep.entries.some(x => x.ref === spr && /rest won't arrive: Discontinued by supplier/.test(x.en)), "the weekly report says what arrived, what's still missing, and why a request was closed short");
+    // old full receive (no lines sent) still receives everything left
+    r = await call("karim@dar.test", "save-pr", { pr: { lines: [{ name: "Full Hub", qty: 2, price: 5 }] } });
+    const fpr = r.body.id; await call("karim@dar.test", "submit-pr", { id: fpr }); await call("omar@dar.test", "decide-pr", { id: fpr, approve: true });
+    r = await call("karim@dar.test", "receive-pr", { id: fpr });
+    ok(r.status === 200 && r.body.prs.find(p => p.id === fpr).status === "received" && r.body.prs.find(p => p.id === fpr).lines[0].got === 2, "receiving without quantities still takes everything in");
+  }
   // ── Edit & resubmit a cancelled request: a new request starting from its items ──
   ok((await call("mona@dar.test", "save-pr", { pr: { copyOf: cpr, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 403, "(non-IT can't)");
   ok((await call("karim@dar.test", "save-pr", { pr: { copyOf: prId, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 400, "only a cancelled request can be re-submitted this way");

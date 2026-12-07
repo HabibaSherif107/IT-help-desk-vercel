@@ -66,11 +66,12 @@ async function listPRs(viewerId) {
   return prs.map(p => {
     const ls = lines.filter(l => l.pr_id === p.id).sort((a, b) => a.line_no - b.line_no).map(l => ({
       name: l.item_name, link: l.product_link || "", qty: Number(l.quantity), price: Number(l.unit_price),
-      total: Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100, stock: l.stock_item_id || null }));
+      total: Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100, stock: l.stock_item_id || null,
+      lineId: l.id, got: l.received_qty == null ? (p.status === "received" ? Number(l.quantity) : 0) : Number(l.received_qty) }));
     return { id: p.id, status: p.status, notes: p.notes || "", createdBy: p.created_by, created: ms(p.created_at),
       submittedBy: p.submitted_by, submitted: ms(p.submitted_at), decidedBy: p.decided_by, decided: ms(p.decided_at),
       decisionNote: p.decision_note || "", ordered: ms(p.ordered_at), receivedBy: p.received_by, received: ms(p.received_at),
-      cancelledBy: p.cancelled_by || null, cancelled: ms(p.cancelled_at), cancelNote: p.cancel_note || "",
+      cancelledBy: p.cancelled_by || null, cancelled: ms(p.cancelled_at), cancelNote: p.cancel_note || "", shortNote: p.short_note || "",
       lines: ls, total: Math.round(ls.reduce((s, l) => s + l.total, 0) * 100) / 100 };
   });
 }
@@ -136,7 +137,7 @@ async function emailPR(kind, pr, to, extra = {}) {
 // Returns null when the action isn't a stock / purchase-request action.
 async function handle(action, { body, viewer, role, me }) {
   const ACTIONS = ["list-stock", "stock-history", "save-stock-item", "adjust-stock", "add-serials", "remove-serial", "delete-stock-item",
-    "asset-parts", "return-part", "link-movement", "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "delete-pr", "cancel-pr"];
+    "asset-parts", "return-part", "link-movement", "list-prs", "save-pr", "submit-pr", "decide-pr", "order-pr", "receive-pr", "close-pr-short", "delete-pr", "cancel-pr"];
   if (!ACTIONS.includes(action)) return null;
   if (!isIT(role)) return bad("Only the IT team can use stock and purchase requests.", 403);
 
@@ -429,17 +430,39 @@ async function handle(action, { body, viewer, role, me }) {
   }
 
   if (action === "receive-pr") {
-    // Everything received goes into stock, exactly as listed on the request:
-    //  • a line linked to a stock item adds its quantity to that item;
+    // What arrived goes into stock:
+    //  • a line linked to a stock item adds to that item;
     //  • otherwise it's added to the stock item with the same name (if there is one),
     //    or a new stock item is created ("Added from purchase request PR-…", in English and Arabic).
+    // With section 35, body.lines = [{ id, qty, serials }] says how many of each line arrived now (a partial
+    // delivery leaves the request "Partly received" until the rest arrives); without it, everything left arrives.
     // Each change is logged in the item's quantity history with the request number.
-    if (!["approved", "ordered"].includes(pr.status)) return bad("Only approved or ordered requests can be received.");
+    const partialOk = !(await supabase.from("purchase_request_lines").select("received_qty").limit(1)).error;
+    if (!["approved", "ordered", ...(partialOk ? ["partial"] : [])].includes(pr.status)) return bad("Only approved or ordered requests can be received.");
     const lines = (check(await supabase.from("purchase_request_lines").select("*").eq("pr_id", pr.id)) || []).sort((a, b) => a.line_no - b.line_no);
+    const left = l => Number(l.quantity) - (partialOk ? Number(l.received_qty || 0) : 0);
+    let plan;
+    if (partialOk && Array.isArray(body.lines)) {
+      plan = [];
+      for (const l of lines) {
+        const g = body.lines.find(x => x && x.id === l.id) || {};
+        const q = g.qty === "" || g.qty == null ? 0 : int(g.qty);
+        if (!Number.isInteger(q) || q < 0) return bad(`“${l.item_name}”: the quantity received must be a whole number (0 or more).`);
+        if (q > left(l)) return bad(`“${l.item_name}”: only ${left(l)} still to receive.`);
+        const sn = (Array.isArray(g.serials) ? g.serials : String(g.serials || "").split(/[\n,;]+/)).map(x => str(x, 80).trim()).filter(Boolean);
+        if (sn.length > q) return bad(`“${l.item_name}”: ${sn.length} serial numbers for ${q} unit(s) received.`);
+        plan.push({ l, q, sn });
+      }
+      if (!plan.some(x => x.q > 0)) return bad("Enter how many of at least one item arrived.");
+      const all = await takeSerials(plan.flatMap(x => x.sn));   // no repeats, none already in stock
+      if (all.error) return bad(all.error);
+    } else plan = lines.map(l => ({ l, q: left(l), sn: [] }));
     const settings = await IT.loadSettings();
     const cats = (settings.lists.stockCategories || []).map(c => c.id);
     const newCat = cats.includes("others") ? "others" : cats[cats.length - 1];
-    for (const l of lines) {
+    const got = [];
+    for (const { l, q, sn } of plan) {
+      if (q <= 0) continue;
       let item = l.stock_item_id ? check(await supabase.from("stock_items").select("*").eq("id", l.stock_item_id).maybeSingle()) : null;
       if (!item) {
         const all = check(await supabase.from("stock_items").select("*")) || [];
@@ -449,14 +472,37 @@ async function handle(action, { body, viewer, role, me }) {
         item = check(await supabase.from("stock_items").insert({ name: l.item_name, category: newCat, quantity: 0, min_level: null,
           notes: `Added from purchase request ${pr.id} / أُضيف من طلب الشراء ${pr.id}`, updated_at: nowIso() }).select("*").single());
       }
-      const after = Number(item.quantity) + Number(l.quantity);
+      const after = Number(item.quantity) + q;
       check(await supabase.from("stock_items").update({ quantity: after, updated_at: nowIso() }).eq("id", item.id));
-      await supabase.from("stock_movements").insert({ item_id: item.id, change: Number(l.quantity), quantity_after: after, reason: "Received from " + pr.id, actor_id: viewer.id, pr_id: pr.id });
-      if (!l.stock_item_id) check(await supabase.from("purchase_request_lines").update({ stock_item_id: item.id }).eq("id", l.id));   // remember where it went
+      await supabase.from("stock_movements").insert({ item_id: item.id, change: q, quantity_after: after, reason: "Received from " + pr.id, actor_id: viewer.id, pr_id: pr.id, ...(sn.length ? { serials: sn } : {}) });
+      if (sn.length) check(await supabase.from("stock_serials").insert(sn.map(x => ({ item_id: item.id, serial: x, added_by: viewer.id }))));
+      const upd = { ...(l.stock_item_id ? {} : { stock_item_id: item.id }), ...(partialOk ? { received_qty: Number(l.received_qty || 0) + q } : {}) };   // remember where it went
+      if (Object.keys(upd).length) check(await supabase.from("purchase_request_lines").update(upd).eq("id", l.id));
+      got.push({ name: l.item_name, q, rest: left(l) - q });
     }
-    check(await supabase.from("purchase_requests").update({ status: "received", received_by: viewer.id, received_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
-    await prLog(viewer, "received", pr.id, "received; items added to stock", "تم الاستلام وأُضيفت الأصناف للمخزون");
+    const done = plan.every(x => left(x.l) - x.q <= 0);
+    const what = got.map(x => `${x.name} × ${x.q}`).join(", ");
+    if (done) {
+      check(await supabase.from("purchase_requests").update({ status: "received", received_by: viewer.id, received_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
+      await prLog(viewer, "received", pr.id, pr.status === "partial" ? `rest received (${what}); all items now in stock` : "received; items added to stock",
+        pr.status === "partial" ? `استُلم الباقي (${what})؛ كل الأصناف في المخزون الآن` : "تم الاستلام وأُضيفت الأصناف للمخزون");
+    } else {
+      check(await supabase.from("purchase_requests").update({ status: "partial", updated_at: nowIso() }).eq("id", pr.id));
+      const rest = plan.filter(x => left(x.l) - x.q > 0).map(x => `${x.l.item_name} × ${left(x.l) - x.q}`).join(", ");
+      await prLog(viewer, "received", pr.id, `partly received (${what}); still waiting for ${rest}`, `استلام جزئي (${what})؛ ما زال ينتظر ${rest}`);
+    }
     return { body: { prs: await listPRs(viewer.id), items: await listStock() } };
+  }
+
+  if (action === "close-pr-short") {
+    // A part-delivered request whose remaining items will never arrive: close it with a reason (what arrived stays in stock).
+    if (!isLead(role)) return bad("Only the IT manager or an admin can close a partly received request.", 403);
+    if (pr.status !== "partial") return bad("Only partly received requests can be closed this way.");
+    const note = str(body.note, 500).trim();
+    if (!note) return bad("Write why the rest won't arrive.");
+    check(await supabase.from("purchase_requests").update({ status: "received", short_note: note, received_by: viewer.id, received_at: nowIso(), updated_at: nowIso() }).eq("id", pr.id));
+    await prLog(viewer, "received", pr.id, `closed — the rest won't arrive: ${note}`, `أُغلق — الباقي لن يصل: ${note}`);
+    return { body: await listPRs(viewer.id) };
   }
 
   if (action === "delete-pr") {

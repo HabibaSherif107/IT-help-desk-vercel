@@ -88,7 +88,7 @@ const STOCK_STATUSES = { in: { n: B("In Stock", "متوفر"), c: "#34D399" }, l
 const PR_STATUSES = {
   draft: { n: B("Draft", "مسودة"), c: "#94A3B8" }, submitted: { n: B("Waiting approval", "بانتظار الموافقة"), c: "#A78BFA" },
   approved: { n: B("Approved", "تمت الموافقة"), c: "#34D399" }, rejected: { n: B("Rejected", "مرفوض"), c: "#EF4444" },
-  ordered: { n: B("Ordered", "تم الطلب"), c: "#38BDF8" }, received: { n: B("Received", "تم الاستلام"), c: "#64748B" },
+  ordered: { n: B("Ordered", "تم الطلب"), c: "#38BDF8" }, partial: { n: B("Partly received", "استلام جزئي"), c: "#F59E0B" }, received: { n: B("Received", "تم الاستلام"), c: "#64748B" },
   cancelled: { n: B("Cancelled", "ملغى"), c: "#9CA3AF" },
 };
 
@@ -278,6 +278,8 @@ async function loadConfig(viewer, roleOverride) {
     myAssets: (myAssetRows || []).filter(a => a.status !== "retired").map(shapeAsset),
     // Stock ↔ devices (schema.sql section 34) is switched on once its columns exist.
     stockLinks: isIT(role) ? !(await supabase.from("stock_movements").select("asset_id, ticket_id, return_of").limit(1)).error : false,
+    // Partial deliveries (schema.sql section 35) are switched on once its column exists.
+    prPartial: isIT(role) ? !(await supabase.from("purchase_request_lines").select("received_qty").limit(1)).error : false,
     greeting: settings.greeting, heroSub: settings.heroSub,
     prio: settings.prio, impacts: settings.impacts, urgencies: settings.urgencies, matrix: settings.matrix, statuses: settings.statuses,
     depts,

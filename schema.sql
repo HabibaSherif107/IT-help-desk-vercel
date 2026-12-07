@@ -229,7 +229,7 @@ create table if not exists stock_movements (       -- every change to a quantity
 );
 create table if not exists purchase_requests (
   id            text primary key,                  -- e.g. PR-1126 (month + year), PR-1126-2 …
-  status        text not null default 'draft' check (status in ('draft','submitted','approved','rejected','ordered','received','cancelled')),
+  status        text not null default 'draft' check (status in ('draft','submitted','approved','rejected','ordered','partial','received','cancelled')),
   notes         text,
   created_by    uuid references users(id),
   created_at    timestamptz not null default now(),
@@ -458,7 +458,7 @@ update stock_items set serial = null where serial is not null;
 -- ════════════════════════════════════════════════════════════
 alter table purchase_requests drop constraint if exists purchase_requests_status_check;
 alter table purchase_requests add constraint purchase_requests_status_check
-  check (status in ('draft','submitted','approved','rejected','ordered','received','cancelled'));
+  check (status in ('draft','submitted','approved','rejected','ordered','partial','received','cancelled'));
 alter table purchase_requests add column if not exists cancelled_by uuid references users(id);
 alter table purchase_requests add column if not exists cancelled_at timestamptz;
 alter table purchase_requests add column if not exists cancel_note  text;
@@ -534,3 +534,15 @@ alter table stock_movements add column if not exists ticket_id text;   -- option
 alter table stock_movements add column if not exists return_of uuid;   -- a return: the "out" movement it gives back
 alter table stock_serials   add column if not exists asset_id  text;   -- device a serial-numbered unit is in
 create index if not exists stock_movements_asset on stock_movements (asset_id);
+
+-- ════════════════════════════════════════════════════════════
+-- 35. Partial deliveries for purchase requests (upgrade-safe). Receiving can record how many of
+--     each item arrived (plus optional serial numbers); the request stays "Partly received" until
+--     the rest arrives, or an IT manager / admin closes it with a reason ("the rest won't arrive").
+--     Until this is run, "Mark as received" works as before (everything at once).
+-- ════════════════════════════════════════════════════════════
+alter table purchase_request_lines add column if not exists received_qty int not null default 0;
+alter table purchase_requests      add column if not exists short_note text;   -- why a part-delivered request was closed
+-- requests received before this section existed: everything on them arrived
+update purchase_request_lines l set received_qty = l.quantity
+  from purchase_requests p where p.id = l.pr_id and p.status = 'received' and l.received_qty = 0;

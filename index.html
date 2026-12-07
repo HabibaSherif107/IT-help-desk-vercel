@@ -321,7 +321,7 @@ const S = {
   rep_truncated:["Showing the latest 5,000 changes; choose fewer dates to see everything.","يظهر آخر 5000 تغيير؛ اختر تواريخ أقل لرؤية الكل."], loading_short:["Loading…","جارٍ التحميل…"],
   sn_title:["Serial numbers","الأرقام التسلسلية"], sn_count:["{n} of {q} units have a serial number","{n} من {q} وحدة لها رقم تسلسلي"], sn_none:["No serial numbers yet.","لا توجد أرقام تسلسلية بعد."],
   sn_remove:["Remove (typed by mistake)","إزالة (أُدخل بالخطأ)"], sn_remove_q:["Remove serial number {s}? The unit stays in stock.","إزالة الرقم التسلسلي {s}؟ تبقى الوحدة في المخزون."],
-  sn_add_ph:["Serial numbers for the {n} unit(s) without one, one per line","أرقام تسلسلية لـ {n} وحدة بدون رقم، رقم في كل سطر"], sn_add_btn:["Add serial numbers","إضافة الأرقام"],
+  sn_add_lbl:["Add serial numbers for the {n} unit(s) that don't have one","أضف أرقامًا تسلسلية لـ {n} وحدة ليس لها رقم"], sn_add_ph:["One serial number per line","رقم تسلسلي واحد في كل سطر"], sn_add_btn:["Add serial numbers","إضافة الأرقام"],
   sn_in_lbl:["Serial numbers of the new units (optional, one per line)","الأرقام التسلسلية للوحدات الجديدة (اختياري، رقم في كل سطر)"], sn_in_ph:["e.g. CN-0F3H2K\nCN-0F3H2L","مثال: CN-0F3H2K\nCN-0F3H2L"],
   sn_out_lbl:["Which units are leaving?","أي الوحدات ستُصرف؟"], sn_out_hint:["Tick the serial numbers of the units you're taking out.","ضع علامة على الأرقام التسلسلية للوحدات المصروفة."],
   sn_new_lbl:["Serial numbers (optional, one per unit)","الأرقام التسلسلية (اختياري، رقم لكل وحدة)"], sn_new_hint:["One per line. Leave empty if this item has no serial numbers.","رقم في كل سطر. اتركه فارغًا إن لم يكن للصنف أرقام تسلسلية."],
@@ -373,7 +373,16 @@ const S = {
   pr_cancel:["Cancel request","إلغاء الطلب"], pr_cancel_go:["Cancel this request","إلغاء هذا الطلب"], pr_cancel_back:["Don't cancel","تراجع"],
   pr_cancel_reason:["Why is it cancelled? *","سبب الإلغاء *"], pr_cancelled_by:["Cancelled by","ألغاه"], pr_cancel_note:["Reason for cancelling","سبب الإلغاء"],
   pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
-  toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"], rs_cancelled:["Cancelled","أُلغيت"],
+  toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"],
+  pr_receive_more:["Receive more","استلام المزيد"], rcv_title:["Receive items — {id}","استلام الأصناف — {id}"],
+  rcv_hint:["Enter how many of each item arrived now. Anything that hasn't arrived stays waiting on the request (“Partly received”) until you receive it.","أدخل عدد ما وصل الآن من كل صنف. ما لم يصل يبقى منتظرًا على الطلب («استلام جزئي») حتى تستلمه."],
+  rcv_ordered:["Ordered","المطلوب"], rcv_before:["Received before","استُلم سابقًا"], rcv_now:["Arrived now","وصل الآن"], rcv_left:["{n} still to receive","المتبقي {n}"],
+  rcv_sn:["Serial numbers (optional, one per line)","الأرقام التسلسلية (اختياري، رقم في كل سطر)"], rcv_all_in:["All received","تم استلامه كاملًا"],
+  rcv_fill_all:["Everything arrived","وصل كل شيء"], rcv_fill_none:["Clear","مسح"], rcv_save:["Add to stock","إضافة للمخزون"], rcv_need:["Enter how many of at least one item arrived.","أدخل عدد ما وصل من صنف واحد على الأقل."],
+  rcv_bad_qty:["“{n}”: enter a whole number from 0 to {m}.","«{n}»: أدخل رقمًا صحيحًا من 0 إلى {m}."], rcv_bad_sn:["“{n}”: more serial numbers than units received.","«{n}»: عدد الأرقام التسلسلية أكثر من الوحدات المستلمة."],
+  pr_got:["Received {g} of {q}","استُلم {g} من {q}"], pr_partial_hint:["Partly received: press “Receive more” when the rest arrives. If it won't arrive, the IT manager can close the request.","استلام جزئي: اضغط «استلام المزيد» عند وصول الباقي. إن لم يصل، يمكن لمدير تقنية المعلومات إغلاق الطلب."],
+  pr_short:["Close — rest won't arrive","إغلاق — الباقي لن يصل"], pr_short_reason:["Why won't the rest arrive? *","لماذا لن يصل الباقي؟ *"], pr_short_go:["Close request","إغلاق الطلب"], pr_short_back:["Back","رجوع"],
+  pr_short_note:["Closed with items missing","أُغلق مع أصناف ناقصة"], toast_pr_partial:["Partly received — stock updated","استلام جزئي — تم تحديث المخزون"], toast_pr_closed:["Request closed","تم إغلاق الطلب"], rs_cancelled:["Cancelled","أُلغيت"],
   toast_pr_rejected:["Rejected","تم الرفض"], toast_pr_ordered:["Marked as ordered","تم تسجيله كمطلوب"], toast_pr_received:["Received — stock updated","تم الاستلام وتحديث المخزون"],
   toast_pr_deleted:["Request deleted","تم حذف الطلب"], confirm_delete_pr:["Delete purchase request {id}?","حذف طلب الشراء {id}؟"], lines_n:["{n} items","{n} أصناف"],
 };
@@ -1515,8 +1524,9 @@ function StockModal({it,role,onClose,onEdit,onDelete,onAdjust,onRequest,onAddSer
       sns.length?e("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},sns.map(x=>e("span",{key:x.id,className:"sn-chip",style:chip},x.serial,
         e("button",{"aria-label":t("sn_remove")+" "+x.serial,title:t("sn_remove"),disabled:busy,onClick:()=>{ if(confirm(t("sn_remove_q",{s:x.serial}))) onRemoveSerial(x.id).catch(er=>setSnErr(er.message)); },style:{background:"none",border:"none",color:"#FCA5A5",padding:"0 4px",fontFamily:"inherit"}},"✕")))):
         e("div",{style:{fontSize:"0.82rem",color:"#6B6563"}},t("sn_none")),
-      noSn>0&&e("div",{style:{display:"flex",gap:8,alignItems:"flex-start",marginTop:8,flexWrap:"wrap"}},
-        e("textarea",{id:"sn-add",rows:1,dir:"ltr",value:newSn,onChange:ev=>setNewSn(ev.target.value),placeholder:t("sn_add_ph",{n:noSn}),style:{...IS,flex:"1 1 260px",resize:"vertical",fontFamily:"monospace",padding:"8px 10px"}}),
+      noSn>0&&e("label",{htmlFor:"sn-add",style:{display:"block",fontSize:"0.8rem",color:"#8A8583",marginTop:10}},t("sn_add_lbl",{n:noSn})),
+      noSn>0&&e("div",{style:{display:"flex",gap:8,alignItems:"flex-start",marginTop:6,flexWrap:"wrap"}},
+        e("textarea",{id:"sn-add",rows:3,dir:"ltr",value:newSn,onChange:ev=>setNewSn(ev.target.value),placeholder:t("sn_add_ph"),style:{...IS,flex:"1 1 260px",minHeight:76,lineHeight:1.5,resize:"vertical",fontFamily:"monospace",padding:"8px 10px"}}),
         e("button",{id:"sn-add-btn",disabled:busy||!newSn.trim(),onClick:addSn,style:BSm},t("sn_add_btn"))),
       e(ErrBox,{text:snErr})),
     e("div",{style:{...card,background:"#151211",padding:"12px 14px",margin:"16px 0"}},
@@ -1593,7 +1603,7 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
   // Compact columns so the whole table (buttons included) fits next to the menu on a laptop or iPad (~720px).
   const cols="minmax(72px,.8fr) minmax(64px,1.4fr) minmax(46px,.4fr) minmax(76px,.9fr) minmax(108px,1fr) minmax(78px,.8fr) 168px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
-  const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered"].includes(p.status));
+  const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered","partial"].includes(p.status));
   return e("div",null,
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:12,marginBottom:16}},
       e(KTile,{label:L(CFG.prStatuses.submitted.n),value:waiting.length,tone:waiting.length&&isLeadRole(role)?"#A78BFA":null}),
@@ -1726,8 +1736,9 @@ async function pdfPR(p){
 }
 
 function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf}){
+  const [rcv,setRcv]=useState(false), [short,setShort]=useState(false);
   const [rej,setRej]=useState(false), [can,setCan]=useState(false), [note,setNote]=useState(""), [busy,setBusy]=useState(false), [err,setErr]=useState("");
-  const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setCan(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const act=async(action,data,msg)=>{ setBusy(true); setErr(""); try{ await onAct(action,{id:p.id,...(data||{})},msg); setRej(false); setCan(false); setShort(false); setNote(""); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const cancellable=isLeadRole(role)&&["submitted","approved","ordered"].includes(p.status);
   const lead=isLeadRole(role), selfSubmitted=p.submittedBy===me&&role!=="admin";
   const cols="34px minmax(150px,2fr) minmax(90px,1fr) 70px minmax(100px,1fr) minmax(110px,1fr)";
@@ -1741,7 +1752,8 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
         ["#",t("l_item"),t("l_link"),t("l_qty"),t("l_unit"),t("l_total")].map((h,i)=>e("span",{key:i,style:i>=3?{...cell,textAlign:"end"}:cell},h))),
       p.lines.map((l,i)=>e("div",{key:i,style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"9px 12px",borderTop:"1px solid #231F1E",fontSize:"0.85rem",alignItems:"center"}},
         e("span",{style:{color:"#8A8583"}},i+1),
-        e("div",{style:cell},U(l.name),l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||""))),
+        e("div",{style:cell},U(l.name),l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||"")),
+          (p.status==="partial"||(p.status==="received"&&l.got<l.qty))&&e("div",{className:"pr-got",style:{fontSize:"0.72rem",color:l.got>=l.qty?"#34D399":"#F59E0B"}},t("pr_got",{g:l.got,q:l.qty}))),
         e("span",{style:cell},l.link?e("a",{href:l.link,target:"_blank",rel:"noopener noreferrer",style:{color:"#F16A6F"}},t("pr_open_link")):"—"),
         e("span",{style:num},l.qty),e("span",{style:num},money(l.price)),e("span",{style:{...num,fontWeight:600}},money(l.total)))),
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"11px 12px",borderTop:"1px solid #332C2B",background:"#1A1717",fontWeight:800}},
@@ -1752,11 +1764,14 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
       p.status==="rejected"?box(t("pr_rejected_by"),p.decidedBy,p.decided,"#FCA5A5"):box(t("pr_approved_by"),p.decidedBy,p.decided),
       p.received?box(t("received_by"),p.receivedBy,p.received):p.ordered?box(t("ordered_on"),null,p.ordered):null,
       p.status==="cancelled"&&box(t("pr_cancelled_by"),p.cancelledBy,p.cancelled,"#D1D5DB")),
+    p.shortNote&&e("div",{id:"pr-short-note",style:{marginTop:10,fontSize:"0.85rem",color:"#F59E0B"}},t("pr_short_note")+": ",U(p.shortNote)),
     p.status==="cancelled"&&p.cancelNote&&e("div",{id:"pr-cancel-note",style:{marginTop:10,fontSize:"0.85rem",color:"#D1D5DB"}},t("pr_cancel_note")+": ",U(p.cancelNote)),
     p.decisionNote&&e("div",{style:{marginTop:10,fontSize:"0.85rem",color:p.status==="rejected"?"#FCA5A5":"#C9C6C4"}},t("decision_note")+": "+p.decisionNote),
     p.status==="submitted"&&!lead&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#A78BFA"}},t("pr_wait_note")),
     p.status==="submitted"&&lead&&selfSubmitted&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#F59E0B"}},t("pr_self_note")),
     ["approved","ordered"].includes(p.status)&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#8A8583"}},t("pr_receive_hint")),
+    p.status==="partial"&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#F59E0B"}},t("pr_partial_hint")),
+    short&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-short-why"},t("pr_short_reason")),e("textarea",{id:"pr-short-why",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
     can&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-can"},t("pr_cancel_reason")),e("textarea",{id:"pr-can",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}}),
       e("div",{style:{fontSize:"0.78rem",color:"#8A8583",marginTop:6}},t("pr_cancel_hint"))),
     rej&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-rej"},t("pr_reject_reason")),e("textarea",{id:"pr-rej",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
@@ -1780,7 +1795,47 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
         : e("button",{id:"pr-reject",onClick:()=>setRej(true),style:{...BS,color:"#FCA5A5"}},t("pr_reject"))),
       !can&&p.status==="submitted"&&lead&&!selfSubmitted&&!rej&&e("button",{id:"pr-approve",disabled:busy,onClick:()=>act("decide-pr",{approve:true},"toast_pr_approved"),style:{...BP,background:"#047857"}},t("pr_approve")),
       !can&&p.status==="approved"&&e("button",{id:"pr-order",disabled:busy,onClick:()=>act("order-pr",null,"toast_pr_ordered"),style:BS},t("pr_ordered")),
-      !can&&["approved","ordered"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>act("receive-pr",null,"toast_pr_received"),style:BP},t("pr_receive"))));
+      p.status==="partial"&&lead&&(short
+        ? [e("button",{key:"b",id:"pr-short-back",disabled:busy,onClick:()=>{setShort(false);setNote("");},style:BS},t("pr_short_back")),
+           e("button",{key:"g",id:"pr-short-go",disabled:busy||!note.trim(),onClick:()=>act("close-pr-short",{note},"toast_pr_closed"),style:{...BP,background:"#92400E"}},t("pr_short_go"))]
+        : e("button",{id:"pr-short",disabled:busy,onClick:()=>{setShort(true);setNote("");},style:{...BS,color:"#F59E0B"}},t("pr_short"))),
+      !can&&!short&&["approved","ordered","partial"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>CFG.prPartial?setRcv(true):act("receive-pr",null,"toast_pr_received"),style:BP},t(p.status==="partial"?"pr_receive_more":"pr_receive"))),
+    rcv&&e(ReceivePRModal,{p,onClose:()=>setRcv(false),onSave:async lines=>{ await onAct("receive-pr",{id:p.id,lines},r=>((r.prs||[]).find(x=>x.id===p.id)||{}).status==="partial"?"toast_pr_partial":"toast_pr_received"); setRcv(false); }}));
+}
+
+// Receiving a purchase request: how many of each line arrived now (+ optional serial numbers). Partial deliveries leave it "Partly received".
+function ReceivePRModal({p,onClose,onSave}){
+  const open=p.lines.map((l,i)=>({...l,i,left:Math.max(0,l.qty-(l.got||0))}));
+  const [q,setQ]=useState(()=>open.map(l=>String(l.left))), [sn,setSn]=useState(()=>open.map(()=>"")), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  useEffect(()=>{ const k=ev=>{ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); onClose(); } }; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true); },[]);
+  const snList=v=>v.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+  const save=async()=>{
+    for(const l of open){ if(!l.left) continue; const v=q[l.i].trim(), n=v===""?0:Number(v);
+      if(!Number.isInteger(n)||n<0||n>l.left){ setErr(t("rcv_bad_qty",{n:l.name,m:l.left})); return; }
+      if(snList(sn[l.i]).length>n){ setErr(t("rcv_bad_sn",{n:l.name})); return; } }
+    if(!open.some(l=>l.left&&Number(q[l.i]||0)>0)){ setErr(t("rcv_need")); return; }
+    setBusy(true); setErr(""); try{ await onSave(open.filter(l=>l.left).map(l=>({id:l.lineId,qty:Number(q[l.i]||0),serials:snList(sn[l.i])}))); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const setAt=(arr,set,i,v)=>set(arr.map((x,j)=>j===i?v:x));
+  return e(Modal,{title:t("rcv_title",{id:p.id}),onClose,w:720},
+    e("div",{style:{fontSize:"0.82rem",color:"#8A8583",marginBottom:12,lineHeight:1.5}},t("rcv_hint")),
+    e("div",{style:{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}},
+      e("button",{id:"rcv-all",onClick:()=>setQ(open.map(l=>String(l.left))),style:BSm},t("rcv_fill_all")),
+      e("button",{id:"rcv-none",onClick:()=>setQ(open.map(()=>"0")),style:BSm},t("rcv_fill_none"))),
+    open.map(l=>e("div",{key:l.i,className:"rcv-line",style:{...card,background:"#151211",padding:"10px 14px",marginBottom:10}},
+      e("div",{style:{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"baseline"}},
+        e("b",{style:{minWidth:0,overflowWrap:"anywhere"}},U(l.name)),
+        e("span",{style:{fontSize:"0.78rem",color:"#8A8583"}},t("rcv_ordered")+": "+l.qty+(l.got?" · "+t("rcv_before")+": "+l.got:""))),
+      l.left?e("div",{style:{display:"grid",gridTemplateColumns:"minmax(0,140px) minmax(0,1fr)",gap:10,marginTop:8,alignItems:"start"}},
+        e("div",null,e("label",{style:LS,htmlFor:"rcv-q-"+l.i},t("rcv_now")),
+          e("input",{id:"rcv-q-"+l.i,className:"rcv-q",type:"number",min:0,max:l.left,inputMode:"numeric",value:q[l.i],onChange:ev=>{setAt(q,setQ,l.i,ev.target.value);setErr("");},style:IS}),
+          e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left}))),
+        e("div",null,e("label",{style:LS,htmlFor:"rcv-sn-"+l.i},t("rcv_sn")),
+          e("textarea",{id:"rcv-sn-"+l.i,rows:2,dir:"ltr",value:sn[l.i],onChange:ev=>{setAt(sn,setSn,l.i,ev.target.value);setErr("");},style:{...IS,minHeight:58,lineHeight:1.5,resize:"vertical",fontFamily:"monospace"}})))
+        :e("div",{style:{fontSize:"0.8rem",color:"#34D399",marginTop:6}},"✓ "+t("rcv_all_in")))),
+    e(ErrBox,{text:err}),
+    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end"}},
+      e("button",{onClick:onClose,style:BS},t("cancel")),
+      e("button",{id:"rcv-save",disabled:busy,onClick:save,style:BP},t("rcv_save"))));
 }
 
 let lineKey=0;
@@ -1969,7 +2024,7 @@ function App(){
   const prWaiting=isLeadRole(role)?prs.filter(p=>p.status==="submitted"&&(p.submittedBy!==me||role==="admin")).length:0;
   /* Menu counts: how many are still open / unresolved in each list. */
   const openTk=isITRole(role)?tickets.filter(isOpen).length:0, myOpen=tickets.filter(x=>x.req===me&&isOpen(x)).length;
-  const prOpen=prs.filter(p=>["submitted","approved","ordered"].includes(p.status)).length;
+  const prOpen=prs.filter(p=>["submitted","approved","ordered","partial"].includes(p.status)).length;
   const badges={
     queue:{n:openTk,c:"#E11A22",title:t("cnt_queue",{n:openTk,u:unassigned})},
     approvals:{n:pending,c:"#A78BFA",title:t("cnt_appr",{n:pending})},
@@ -1977,7 +2032,7 @@ function App(){
     purchases:{n:prOpen,c:"#A78BFA",title:t("cnt_pr",{n:prOpen,w:prWaiting})},
   };
   const selStock=stockSel&&stock.find(i=>i.id===stockSel), selPR=prSel&&prs.find(p=>p.id===prSel);
-  const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(msg)); return r; };
+  const prAct=async(action,data,msg)=>{ const r=await api(action,data); if(Array.isArray(r)) setPrs(r); else { if(r.prs) setPrs(r.prs); if(r.items) setStock(r.items); } if(msg) toast(t(typeof msg==="function"?msg(r):msg)); return r; };
   // "Edit & resubmit" a cancelled request: a new request starting from its items (the cancelled one stays as it is).
   const downloadPdf=async pr=>{ toast(t("pr_pdf_busy")); try{ await pdfPR(pr); }catch(x){ console.error(x); toast(t("pr_pdf_fail"),"error"); } };
   const resubmitPR=src=>{ setPrSel(null); setAErr(""); setPrEd({item:{id:null,copyOf:src.id,notes:src.notes,lines:src.lines.map(({name,link,qty,price,stock})=>({name,link,qty,price,stock}))}}); };
