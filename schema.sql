@@ -541,6 +541,9 @@ create index if not exists stock_movements_asset on stock_movements (asset_id);
 --     the rest arrives, or an IT manager / admin closes it with a reason ("the rest won't arrive").
 --     Until this is run, "Mark as received" works as before (everything at once).
 -- ════════════════════════════════════════════════════════════
+alter table purchase_requests drop constraint if exists purchase_requests_status_check;
+alter table purchase_requests add constraint purchase_requests_status_check
+  check (status in ('draft','submitted','approved','rejected','ordered','partial','received','cancelled'));
 alter table purchase_request_lines add column if not exists received_qty int not null default 0;
 alter table purchase_requests      add column if not exists short_note text;   -- why a part-delivered request was closed
 -- requests received before this section existed: everything on them arrived
