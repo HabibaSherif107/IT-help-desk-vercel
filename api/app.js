@@ -248,8 +248,8 @@ module.exports = async function handler(req, res) {
     if (["list-contacts", "save-contact", "delete-contact"].includes(action)) {
       if (!isIT(role)) return fail(res, 403, "Only the IT team can see maintenance contacts.");
       const peopleOf = c => Array.isArray(c.people) && c.people.length ? c.people
-        : [c.phone, c.phone2].filter(Boolean).map(ph => ({ name: "", phone: ph }));   // saved before section 37
-      const shapeC = c => ({ id: c.id, name: c.name, people: peopleOf(c), location: c.location || "", locationLink: c.location_link || "", services: c.services || "", notes: c.notes || "",
+        : [c.phone, c.phone2].filter(Boolean).map(ph => ({ name: "", role: "", phone: ph }));   // saved before section 37
+      const shapeC = c => ({ id: c.id, name: c.name, people: peopleOf(c).map(p => ({ name: p.name || "", role: p.role || "", phone: p.phone || "" })), location: c.location || "", locationLink: c.location_link || "", services: c.services || "", notes: c.notes || "",
         by: c.updated_by || c.created_by || null, updated: new Date(c.updated_at || c.created_at).getTime() });
       const listC = async () => (check(await supabase.from("maintenance_contacts").select("*")) || []).map(shapeC).sort((x, y) => x.name.localeCompare(y.name));
       const probe = await supabase.from("maintenance_contacts").select("id").limit(1);
@@ -260,7 +260,7 @@ module.exports = async function handler(req, res) {
         const c = body.contact || {};
         const phoneOk = v => /^[+\d][\d\s\-()/]{4,29}$/.test(v);
         const people = (Array.isArray(c.people) ? c.people : []).slice(0, 20)
-          .map(x => ({ name: str(x && x.name, 80).trim(), phone: str(x && x.phone, 30).trim() })).filter(x => x.name || x.phone);
+          .map(x => ({ name: str(x && x.name, 80).trim(), role: str(x && x.role, 60).trim(), phone: str(x && x.phone, 30).trim() })).filter(x => x.name || x.phone);
         const name = str(c.name, 120).trim();
         if (!name) return fail(res, 400, "Enter the contact's name.");
         if (!people.length) return fail(res, 400, "Enter a phone number.");
@@ -269,7 +269,7 @@ module.exports = async function handler(req, res) {
         if (people.some(x => !phoneOk(x.phone))) return fail(res, 400, "Phone numbers can only have digits, spaces, + - ( ).");
         const link = str(c.locationLink, 500).trim();
         if (link && !/^https:\/\/\S+$/i.test(link)) return fail(res, 400, "The location link must start with https://");
-        if (!v37 && (people.length > 2 || people.some(x => x.name) || link)) return fail(res, 400, "Several contact people and location links need schema.sql section 37 to be run in Supabase first.");
+        if (!v37 && (people.length > 2 || people.some(x => x.name || x.role) || link)) return fail(res, 400, "Several contact people and location links need schema.sql section 37 to be run in Supabase first.");
         const row = { name, phone: people[0].phone, phone2: v37 ? null : (people[1] && people[1].phone) || null, location: str(c.location, 200).trim() || null,
           services: str(c.services, 200).trim() || null, notes: str(c.notes, 1000).trim() || null, updated_by: viewer.id, updated_at: nowIso(),
           ...(v37 ? { people, location_link: link || null } : {}) };

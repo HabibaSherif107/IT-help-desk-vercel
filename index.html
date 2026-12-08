@@ -28,6 +28,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){.tile,.tile:hover{transition:none;transform:none;}}
 .rep-row:hover td,.rep-row:focus-visible td{background:#E11A2214;} .rep-row:focus-visible{outline:2px solid #E11A22;outline-offset:-2px;}
 @media (max-width:860px){
+  .mc-p-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px !important;} .mc-p-rolebox{grid-column:1/-1;order:9;}
   .sidebar{position:fixed !important;left:0;top:0;bottom:0;z-index:800;transform:translateX(-100%);transition:transform .25s ease;}
   html[dir="rtl"] .sidebar{left:auto;right:0;transform:translateX(100%);}
   .sidebar.open{transform:translateX(0) !important;}
@@ -346,7 +347,7 @@ const S = {
   mc_add:["+ Add contact","+ إضافة جهة"], mc_new:["New maintenance contact","جهة صيانة جديدة"], mc_edit:["Edit contact","تعديل الجهة"],
   mc_name:["Name (workshop, company or person) *","الاسم (ورشة أو شركة أو شخص) *"], mc_name_ph:["e.g. Al Amal Repairs","مثال: ورشة الأمل"],
   mc_people:["Contact people","أشخاص التواصل"], mc_p_name:["Contact name","اسم الشخص"], mc_p_phone:["Contact number *","رقم التواصل *"], mc_p_add:["+ Add contact name & number","+ إضافة اسم ورقم"],
-  mc_p_remove:["Remove this contact","حذف هذا الشخص"], mc_p_name_ph:["e.g. Mohamed (owner)","مثال: محمد (المالك)"],
+  mc_p_remove:["Remove this contact","حذف هذا الشخص"], mc_p_name_ph:["e.g. Mohamed","مثال: محمد"], mc_p_role:["Role (optional)","الدور (اختياري)"], mc_p_role_ph:["e.g. Owner","مثال: المالك"],
   mc_location:["Location (written)","الموقع (نص)"], mc_location_ph:["e.g. Shoubra, Cairo — next to …","مثال: شبرا، القاهرة — بجوار …"],
   mc_link:["Location link","رابط الموقع"], mc_link_ph:["https://maps.app.goo.gl/…","https://maps.app.goo.gl/…"], mc_open_loc:["Open location","فتح الموقع"],
   mc_bad_link:["The location link must start with https://","يجب أن يبدأ رابط الموقع بـ https://"], mc_need_v37:["Several contact people and the location link need schema.sql section 37 to be run in Supabase.","تحتاج عدة أشخاص تواصل ورابط الموقع إلى تشغيل القسم 37 من schema.sql في Supabase."], mc_services:["What they repair","ما يصلحونه"],
@@ -1493,14 +1494,14 @@ function ContactsView({toast}){
   if(!data) return e("div",{style:{color:"#8A8583"}},"…");
   if(!data.ready) return e(Empty,{text:t("mc_need_sql")});
   const list=data.contacts, ql=q.trim().toLowerCase();
-  const rows=ql?list.filter(c=>[c.name,...c.people.flatMap(p=>[p.name,p.phone]),c.location,c.services,c.notes].join(" ").toLowerCase().includes(ql)):list;
-  const blank={name:"",people:[{name:"",phone:""}],location:"",locationLink:"",services:"",notes:""};
-  const save=async()=>{ const ppl=ed.people.map(p=>({name:p.name.trim(),phone:p.phone.trim()})).filter(p=>p.name||p.phone);
+  const rows=ql?list.filter(c=>[c.name,...c.people.flatMap(p=>[p.name,p.role,p.phone]),c.location,c.services,c.notes].join(" ").toLowerCase().includes(ql)):list;
+  const blank={name:"",people:[{name:"",role:"",phone:""}],location:"",locationLink:"",services:"",notes:""};
+  const save=async()=>{ const ppl=ed.people.map(p=>({name:p.name.trim(),role:(p.role||"").trim(),phone:p.phone.trim()})).filter(p=>p.name||p.phone);
     if(!ed.name.trim()){ setErr(t("mc_need_name")); return; }
     if(!ppl.length){ setErr(t("mc_need_phone")); return; }
     const np=ppl.find(p=>!p.phone); if(np){ setErr(t("mc_need_phone_for",{n:np.name})); return; }
     if(ed.locationLink.trim()&&!/^https:\/\/\S+$/i.test(ed.locationLink.trim())){ setErr(t("mc_bad_link")); return; }
-    if(data.v37===false&&(ppl.length>2||ppl.some(p=>p.name)||ed.locationLink.trim())){ setErr(t("mc_need_v37")); return; }
+    if(data.v37===false&&(ppl.length>2||ppl.some(p=>p.name||p.role)||ed.locationLink.trim())){ setErr(t("mc_need_v37")); return; }
     setBusy(true); setErr(""); try{ setData(await api("save-contact",{contact:{...ed,people:ppl}})); setEd(null); toast(t("saved")); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const remove=async()=>{ setBusy(true); try{ setData(await api("delete-contact",{id:del.id})); setDel(null); setEd(null); toast(t("deleted")); }catch(x){ toast(x.message,"error"); } finally{ setBusy(false); } };
   const tel=(n,who)=>e("a",{href:"tel:"+n.replace(/[^\d+]/g,""),className:"mc-tel","aria-label":t("mc_call",{n:who}),style:{color:"#F16A6F",textDecoration:"none",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}},e("bdi",{dir:"ltr"},"📞 "+n));
@@ -1518,9 +1519,9 @@ function ContactsView({toast}){
     e("div",{id:"mc-list",style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:12}},rows.map(c=>e("div",{key:c.id,className:"mc-card",style:{...card,padding:"14px 16px",display:"flex",flexDirection:"column",gap:6,minWidth:0}},
       e("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}},
         e("b",{className:"tf-ut",dir:"auto",style:{fontSize:"0.98rem",minWidth:0,overflowWrap:"anywhere"}},c.name),
-        e("button",{className:"mc-edit",onClick:()=>{setErr("");setEd({...blank,...c,people:c.people.length?c.people.map(p=>({...p})):[{name:"",phone:""}]});},style:{...BSm,flexShrink:0}},t("edit"))),
+        e("button",{className:"mc-edit",onClick:()=>{setErr("");setEd({...blank,...c,people:c.people.length?c.people.map(p=>({role:"",...p})):[{name:"",role:"",phone:""}]});},style:{...BSm,flexShrink:0}},t("edit"))),
       e("div",{className:"mc-people",style:{display:"flex",flexDirection:"column",gap:3,fontSize:"0.86rem"}},c.people.map((p,i)=>e("div",{key:i,style:{display:"flex",gap:8,flexWrap:"wrap",alignItems:"baseline"}},
-        p.name&&e("bdi",{dir:"auto",style:{color:"#C9C6C4"}},p.name),tel(p.phone,p.name||c.name)))),
+        p.name&&e("bdi",{dir:"auto",style:{color:"#C9C6C4"}},p.name),p.role&&e("bdi",{dir:"auto",className:"mc-role",style:{color:"#8A8583",fontSize:"0.8rem"}},"· "+p.role),tel(p.phone,p.name||c.name)))),
       (c.location||c.locationLink)&&e("div",{style:{fontSize:"0.84rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"📍 ",c.location?e("bdi",{dir:"auto"},c.location):null,c.location?" ":null,
         e("a",{className:"mc-map",href:c.locationLink||"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.location),target:"_blank",rel:"noopener noreferrer",style:{color:"#93C5FD",fontSize:"0.78rem"}},c.locationLink?t("mc_open_loc"):t("mc_map"))),
       c.services&&e("div",{style:{fontSize:"0.82rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"🛠️ ",e("bdi",{dir:"auto"},c.services)),
@@ -1530,12 +1531,13 @@ function ContactsView({toast}){
       e("div",{style:{marginBottom:14}},field("mc-name",t("mc_name"),"name",t("mc_name_ph"))),
       e("fieldset",{id:"mc-people",style:{border:"1px solid #332C2B",borderRadius:10,padding:"10px 12px 12px",marginBottom:14}},
         e("legend",{style:{padding:"0 6px",fontSize:"0.8rem",fontWeight:700,color:"#C9C6C4"}},t("mc_people")),
-        ed.people.map((p,i)=>e("div",{key:i,className:"mc-p-row",style:{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr) 36px",gap:8,alignItems:"end",marginBottom:8}},
+        ed.people.map((p,i)=>e("div",{key:i,className:"mc-p-row",style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr)) 36px",gap:8,alignItems:"end",marginBottom:8}},
           e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"mc-p-name-"+i},t("mc_p_name")),e("input",{id:"mc-p-name-"+i,value:p.name,placeholder:t("mc_p_name_ph"),onChange:ev=>setP(i,"name",ev.target.value),style:IS})),
+          e("div",{className:"mc-p-rolebox",style:{minWidth:0}},e("label",{style:LS,htmlFor:"mc-p-role-"+i},t("mc_p_role")),e("input",{id:"mc-p-role-"+i,value:p.role||"",maxLength:60,placeholder:t("mc_p_role_ph"),onChange:ev=>setP(i,"role",ev.target.value),style:IS})),
           e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"mc-p-phone-"+i},t("mc_p_phone")),e("input",{id:"mc-p-phone-"+i,type:"tel",dir:"ltr",inputMode:"tel",value:p.phone,placeholder:"01xxxxxxxxx",onChange:ev=>setP(i,"phone",ev.target.value),style:IS})),
           e("button",{className:"mc-p-del","aria-label":t("mc_p_remove"),title:t("mc_p_remove"),disabled:ed.people.length<2,onClick:()=>setEd(x=>({...x,people:x.people.filter((_,j)=>j!==i)})),
             style:{...BSm,height:42,padding:0,color:ed.people.length<2?"#6B6563":"#FCA5A5"}},"✕"))),
-        e("button",{id:"mc-p-add",disabled:ed.people.length>=20,onClick:()=>setEd(x=>({...x,people:[...x.people,{name:"",phone:""}]})),style:{...BSm,marginTop:2}},t("mc_p_add"))),
+        e("button",{id:"mc-p-add",disabled:ed.people.length>=20,onClick:()=>setEd(x=>({...x,people:[...x.people,{name:"",role:"",phone:""}]})),style:{...BSm,marginTop:2}},t("mc_p_add"))),
       e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,marginBottom:14}},
         field("mc-location",t("mc_location"),"location",t("mc_location_ph")),
         field("mc-link",t("mc_link"),"locationLink",t("mc_link_ph"),{ltr:true}),

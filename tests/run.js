@@ -964,11 +964,12 @@ async function tests() {
     ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "Ali", phone: "" }] } })).status === 400, "every contact person needs a number");
     ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "", phone: "call me" }] } })).status === 400, "phone numbers must look like numbers");
     ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "", phone: "0100123" }], locationLink: "javascript:alert(1)" } })).status === 400, "the location link must be an https:// link");
-    r = await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co — ورشة", people: [{ name: "Mohamed", phone: "+20 100 123 4567" }, { name: "أحمد", phone: "02-2345678" }, { name: "", phone: "01112223334" }],
+    r = await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co — ورشة", people: [{ name: "Mohamed", role: "Owner", phone: "+20 100 123 4567" }, { name: "أحمد", phone: "02-2345678" }, { name: "", phone: "01112223334" }],
       location: "Shoubra, Cairo", locationLink: "https://maps.app.goo.gl/abc123", services: "Laptops, printers", notes: "Ask for Ahmed" } });
     const fc = r.body.contacts[0];
     ok(r.status === 200 && fc.name === "Fix Co — ورشة" && fc.people.length === 3 && fc.people[1].name === "أحمد" && fc.people[1].phone === "02-2345678" && fc.location === "Shoubra, Cairo" && fc.locationLink === "https://maps.app.goo.gl/abc123" && fc.by === PP["karim@dar.test"].id,
       "a technician adds a contact with several names & numbers, a written location and a location link");
+    ok(fc.people[0].role === "Owner" && fc.people[1].role === "", "a contact person can have an optional role");
     r = await call("omar@dar.test", "save-contact", { contact: { ...fc, people: fc.people.slice(0, 1), locationLink: "" } });
     ok(r.body.contacts[0].people.length === 1 && r.body.contacts[0].locationLink === "" && r.body.contacts.length === 1, "any IT member can edit it (remove people, clear the link)");
     // contacts saved before section 37 (only phone / phone2) still show their numbers
