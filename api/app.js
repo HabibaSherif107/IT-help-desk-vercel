@@ -247,31 +247,43 @@ module.exports = async function handler(req, res) {
     // ── Maintenance contacts (IT team: see, add, edit, delete) ─────────────
     if (["list-contacts", "save-contact", "delete-contact"].includes(action)) {
       if (!isIT(role)) return fail(res, 403, "Only the IT team can see maintenance contacts.");
-      const shapeC = c => ({ id: c.id, name: c.name, phone: c.phone, phone2: c.phone2 || "", location: c.location || "", services: c.services || "", notes: c.notes || "",
+      const peopleOf = c => Array.isArray(c.people) && c.people.length ? c.people
+        : [c.phone, c.phone2].filter(Boolean).map(ph => ({ name: "", phone: ph }));   // saved before section 37
+      const shapeC = c => ({ id: c.id, name: c.name, people: peopleOf(c), location: c.location || "", locationLink: c.location_link || "", services: c.services || "", notes: c.notes || "",
         by: c.updated_by || c.created_by || null, updated: new Date(c.updated_at || c.created_at).getTime() });
       const listC = async () => (check(await supabase.from("maintenance_contacts").select("*")) || []).map(shapeC).sort((x, y) => x.name.localeCompare(y.name));
       const probe = await supabase.from("maintenance_contacts").select("id").limit(1);
       if (probe.error) return action === "list-contacts" ? res.status(200).json({ ready: false, contacts: [] }) : fail(res, 400, "Maintenance contacts need schema.sql section 36 to be run in Supabase first.");
-      if (action === "list-contacts") return res.status(200).json({ ready: true, contacts: await listC() });
+      const v37 = !(await supabase.from("maintenance_contacts").select("people, location_link").limit(1)).error;
+      if (action === "list-contacts") return res.status(200).json({ ready: true, v37, contacts: await listC() });
       if (action === "save-contact") {
         const c = body.contact || {};
         const phoneOk = v => /^[+\d][\d\s\-()/]{4,29}$/.test(v);
-        const row = { name: str(c.name, 120).trim(), phone: str(c.phone, 30).trim(), phone2: str(c.phone2, 30).trim() || null, location: str(c.location, 200).trim() || null,
-          services: str(c.services, 200).trim() || null, notes: str(c.notes, 1000).trim() || null, updated_by: viewer.id, updated_at: nowIso() };
-        if (!row.name) return fail(res, 400, "Enter the contact's name.");
-        if (!row.phone) return fail(res, 400, "Enter a phone number.");
-        if (!phoneOk(row.phone) || (row.phone2 && !phoneOk(row.phone2))) return fail(res, 400, "Phone numbers can only have digits, spaces, + - ( ).");
+        const people = (Array.isArray(c.people) ? c.people : []).slice(0, 20)
+          .map(x => ({ name: str(x && x.name, 80).trim(), phone: str(x && x.phone, 30).trim() })).filter(x => x.name || x.phone);
+        const name = str(c.name, 120).trim();
+        if (!name) return fail(res, 400, "Enter the contact's name.");
+        if (!people.length) return fail(res, 400, "Enter a phone number.");
+        const noPhone = people.find(x => !x.phone);
+        if (noPhone) return fail(res, 400, `Enter a phone number for ${noPhone.name}.`);
+        if (people.some(x => !phoneOk(x.phone))) return fail(res, 400, "Phone numbers can only have digits, spaces, + - ( ).");
+        const link = str(c.locationLink, 500).trim();
+        if (link && !/^https:\/\/\S+$/i.test(link)) return fail(res, 400, "The location link must start with https://");
+        if (!v37 && (people.length > 2 || people.some(x => x.name) || link)) return fail(res, 400, "Several contact people and location links need schema.sql section 37 to be run in Supabase first.");
+        const row = { name, phone: people[0].phone, phone2: v37 ? null : (people[1] && people[1].phone) || null, location: str(c.location, 200).trim() || null,
+          services: str(c.services, 200).trim() || null, notes: str(c.notes, 1000).trim() || null, updated_by: viewer.id, updated_at: nowIso(),
+          ...(v37 ? { people, location_link: link || null } : {}) };
         if (c.id) {
           const ex = check(await supabase.from("maintenance_contacts").select("id").eq("id", str(c.id, 40)).maybeSingle());
           if (!ex) return fail(res, 404, "Contact not found.");
           check(await supabase.from("maintenance_contacts").update(row).eq("id", ex.id));
         } else check(await supabase.from("maintenance_contacts").insert({ ...row, created_by: viewer.id }));
-        return res.status(200).json({ ready: true, contacts: await listC() });
+        return res.status(200).json({ ready: true, v37, contacts: await listC() });
       }
       const ex = check(await supabase.from("maintenance_contacts").select("id").eq("id", str(body.id, 40)).maybeSingle());
       if (!ex) return fail(res, 404, "Contact not found.");
       check(await supabase.from("maintenance_contacts").delete().eq("id", ex.id));
-      return res.status(200).json({ ready: true, contacts: await listC() });
+      return res.status(200).json({ ready: true, v37, contacts: await listC() });
     }
 
     // ── Assets (device inventory) ────────────────────────────

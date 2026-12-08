@@ -217,7 +217,7 @@ function check(res) {
 // Before section 36 is run, every IT team member can (as before).
 async function canReceivePR(viewer, role) {
   if (!isIT(role)) return false;
-  if (role === "admin") return true;
+  if (role === "admin" || itRoleOf(viewer) === "admin") return true;   // an admin previewing as technician / IT manager keeps it
   const r = await supabase.from("users").select("can_receive_pr").eq("id", viewer.id).maybeSingle();
   if (r.error) return true;
   return !!(r.data && r.data.can_receive_pr);
@@ -275,7 +275,7 @@ async function loadConfig(viewer, roleOverride) {
   for (const d of deptRows || []) depts[d.id] = { n: d.name || B(d.id, d.id), icon: d.icon || "🏢", sort: d.sort || 0 };
   return {
     me: { id: viewer.id, role, name: viewer.name, realRole, viewAs: role !== realRole ? role : null,
-      canReceivePr: isIT(role) && (!recvCol || role === "admin" || !!(users.find(u => u.id === viewer.id) || {}).can_receive_pr) },
+      canReceivePr: isIT(role) && (!recvCol || role === "admin" || realRole === "admin" || !!(users.find(u => u.id === viewer.id) || {}).can_receive_pr) },
     // Who may receive purchase requests (schema.sql section 36): ticked IT people + admins. Before it's run, all IT.
     prReceivers: isIT(role) && recvCol,
     // Direct team of an IT manager / admin: active people whose Manager (Users & roles) is this person.

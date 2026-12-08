@@ -75,7 +75,8 @@ const S = {
   lang_btn:["العربية","English"], sign_out:["Sign out","تسجيل الخروج"],
   role_requester:["Employee","موظف"], role_agent:["IT Agent","فني تقنية معلومات"], role_manager:["IT Manager","مدير تقنية المعلومات"], role_admin:["Admin","مسؤول النظام"],
   loading:["Loading the help desk…","جارٍ تحميل مكتب الدعم…"], login_title:["Sign in to the IT Help Desk","سجّل الدخول إلى مكتب الدعم"],
-  login_sub:["Use your Zoho work account to raise and follow IT tickets.","استخدم حساب Zoho الخاص بالعمل لفتح تذاكر الدعم الفني ومتابعتها."],
+  login_sub:["Sign in with your Zoho work account.","سجّل الدخول باستخدام حساب Zoho الخاص بعملك."], login_system:["IT Help Desk · Ticketing System","مكتب الدعم الفني · نظام التذاكر"],
+  login_only:["Only registered team members can access this app.","يمكن فقط لأعضاء الفريق المسجلين الوصول إلى هذا التطبيق."],
   err_session:["Your session expired, so you were signed out. Please sign in again.","انتهت جلستك فتم تسجيل خروجك. يُرجى تسجيل الدخول مرة أخرى."],
   err_denied:["Sign-in was cancelled.","تم إلغاء تسجيل الدخول."], err_expired:["The sign-in link expired. Please try again.","انتهت صلاحية رابط الدخول. حاول مرة أخرى."],
   err_not_registered:["Your email isn't registered for the IT Help Desk. Ask IT to add you.","بريدك غير مسجل في مكتب الدعم. اطلب من فريق التقنية إضافتك."],
@@ -343,13 +344,17 @@ const S = {
   toast_device_saved:["Device saved","تم حفظ الجهاز"], toast_device_deleted:["Device deleted","تم حذف الجهاز"], confirm_delete_device:["Delete device {id}?","حذف الجهاز {id}؟"], none_dash:["— None —","— لا يوجد —"], history:["History ({n})","السجل ({n})"], system:["System","النظام"], close:["Close","إغلاق"], menu:["Menu","القائمة"],
   nav_contacts:["Maintenance contacts","جهات الصيانة"], title_contacts:["Maintenance contacts","جهات الصيانة والإصلاح"],
   mc_add:["+ Add contact","+ إضافة جهة"], mc_new:["New maintenance contact","جهة صيانة جديدة"], mc_edit:["Edit contact","تعديل الجهة"],
-  mc_name:["Name *","الاسم *"], mc_name_ph:["Person or company name","اسم الشخص أو الشركة"], mc_phone:["Phone number *","رقم الهاتف *"], mc_phone2:["Second number","رقم آخر"],
-  mc_location:["Location","الموقع"], mc_location_ph:["e.g. Shoubra, Cairo — next to …","مثال: شبرا، القاهرة — بجوار …"], mc_services:["What they repair","ما يصلحونه"],
+  mc_name:["Name (workshop, company or person) *","الاسم (ورشة أو شركة أو شخص) *"], mc_name_ph:["e.g. Al Amal Repairs","مثال: ورشة الأمل"],
+  mc_people:["Contact people","أشخاص التواصل"], mc_p_name:["Contact name","اسم الشخص"], mc_p_phone:["Contact number *","رقم التواصل *"], mc_p_add:["+ Add contact name & number","+ إضافة اسم ورقم"],
+  mc_p_remove:["Remove this contact","حذف هذا الشخص"], mc_p_name_ph:["e.g. Mohamed (owner)","مثال: محمد (المالك)"],
+  mc_location:["Location (written)","الموقع (نص)"], mc_location_ph:["e.g. Shoubra, Cairo — next to …","مثال: شبرا، القاهرة — بجوار …"],
+  mc_link:["Location link","رابط الموقع"], mc_link_ph:["https://maps.app.goo.gl/…","https://maps.app.goo.gl/…"], mc_open_loc:["Open location","فتح الموقع"],
+  mc_bad_link:["The location link must start with https://","يجب أن يبدأ رابط الموقع بـ https://"], mc_need_v37:["Several contact people and the location link need schema.sql section 37 to be run in Supabase.","تحتاج عدة أشخاص تواصل ورابط الموقع إلى تشغيل القسم 37 من schema.sql في Supabase."], mc_services:["What they repair","ما يصلحونه"],
   mc_services_ph:["e.g. Laptops, printers, handhelds","مثال: لابتوب، طابعات، أجهزة محمولة"], mc_notes:["Notes","ملاحظات"],
   mc_search:["Search name, number, location or service…","ابحث بالاسم أو الرقم أو الموقع أو الخدمة…"], mc_none:["No maintenance contacts yet. Add the repair people you deal with.","لا توجد جهات صيانة بعد. أضف جهات الإصلاح التي تتعامل معها."],
   mc_no_match:["No contacts match your search.","لا توجد جهات مطابقة للبحث."], mc_count:["{n} contacts","{n} جهة"], mc_call:["Call {n}","اتصال بـ {n}"], mc_map:["Map","الخريطة"],
   mc_need_sql:["This page needs schema.sql section 36 to be run in Supabase first.","تحتاج هذه الصفحة تشغيل القسم 36 من schema.sql في Supabase أولًا."],
-  mc_updated:["Updated by {p} · {d}","آخر تحديث: {p} · {d}"], mc_need_name:["Enter the contact's name.","أدخل اسم الجهة."], mc_need_phone:["Enter a phone number.","أدخل رقم الهاتف."],
+  mc_updated:["Updated by {p} · {d}","آخر تحديث: {p} · {d}"], mc_need_name:["Enter the contact's name.","أدخل اسم الجهة."], mc_need_phone:["Enter a phone number.","أدخل رقم الهاتف."], mc_need_phone_for:["Enter a phone number for {n}.","أدخل رقم هاتف {n}."],
   mc_delete_q:["Delete the contact “{n}”?","حذف الجهة «{n}»؟"],
   nav_stock:["Stock","المخزون"], title_stock:["IT Stock Register","سجل مخزون تقنية المعلومات"], nav_pr:["Purchase Requests","طلبات الشراء"],
   st_items:["Items","الأصناف"], st_units:["Units in stock","إجمالي الوحدات"], st_low:["Low stock","مخزون منخفض"], st_out:["Out of stock","نفد المخزون"],
@@ -388,7 +393,9 @@ const S = {
   pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
   toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"],
   pr_receive_more:["Receive more","استلام المزيد"],
-  pr_tab_recv:["📥 To receive","📥 للاستلام"], pr_tab_mine:["🙋 My requests","🙋 طلباتي"],
+  pr_partial_off:["⚠ Recording what arrived and what didn't is switched off until schema.sql section 35 is run in Supabase. Until then, “Mark as received” adds everything on the request to stock.","⚠ تسجيل ما وصل وما لم يصل غير مفعّل حتى يتم تشغيل القسم 35 من schema.sql في Supabase. حتى ذلك الحين، «تم الاستلام» يضيف كل أصناف الطلب للمخزون."],
+  rcv_line_all:["All arrived","وصل كله"], rcv_line_none:["Didn't arrive","لم يصل"],
+  pr_tab_recv:["To receive","للاستلام"], pr_tab_mine:["My requests","طلباتي"],
   pr_rule_recv:["📥 You can receive purchase requests. Open one under “To receive”, enter what arrived and what didn't — only what arrived is added to stock. You can also create your own requests.","📥 يمكنك استلام طلبات الشراء. افتح الطلب من «للاستلام» وأدخل ما وصل وما لم يصل — يُضاف للمخزون ما وصل فقط. ويمكنك أيضًا إنشاء طلباتك."],
   pr_rule_create:["You can create purchase requests and follow them under “My requests”. Receiving the items into stock is done by: {names}.","يمكنك إنشاء طلبات الشراء ومتابعتها من «طلباتي». استلام الأصناف وإضافتها للمخزون يقوم به: {names}."],
   pr_rule_nobody:["an admin","أحد مسؤولي النظام"], pr_wait_recv:["Waiting to be received by: {names}.","بانتظار الاستلام بواسطة: {names}."],
@@ -1487,36 +1494,52 @@ function ContactsView({toast}){
   if(!data) return e("div",{style:{color:"#8A8583"}},"…");
   if(!data.ready) return e(Empty,{text:t("mc_need_sql")});
   const list=data.contacts, ql=q.trim().toLowerCase();
-  const rows=ql?list.filter(c=>[c.name,c.phone,c.phone2,c.location,c.services,c.notes].join(" ").toLowerCase().includes(ql)):list;
-  const save=async()=>{ if(!ed.name.trim()){ setErr(t("mc_need_name")); return; } if(!ed.phone.trim()){ setErr(t("mc_need_phone")); return; }
-    setBusy(true); setErr(""); try{ setData(await api("save-contact",{contact:ed})); setEd(null); toast(t("saved")); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const rows=ql?list.filter(c=>[c.name,...c.people.flatMap(p=>[p.name,p.phone]),c.location,c.services,c.notes].join(" ").toLowerCase().includes(ql)):list;
+  const blank={name:"",people:[{name:"",phone:""}],location:"",locationLink:"",services:"",notes:""};
+  const save=async()=>{ const ppl=ed.people.map(p=>({name:p.name.trim(),phone:p.phone.trim()})).filter(p=>p.name||p.phone);
+    if(!ed.name.trim()){ setErr(t("mc_need_name")); return; }
+    if(!ppl.length){ setErr(t("mc_need_phone")); return; }
+    const np=ppl.find(p=>!p.phone); if(np){ setErr(t("mc_need_phone_for",{n:np.name})); return; }
+    if(ed.locationLink.trim()&&!/^https:\/\/\S+$/i.test(ed.locationLink.trim())){ setErr(t("mc_bad_link")); return; }
+    if(data.v37===false&&(ppl.length>2||ppl.some(p=>p.name)||ed.locationLink.trim())){ setErr(t("mc_need_v37")); return; }
+    setBusy(true); setErr(""); try{ setData(await api("save-contact",{contact:{...ed,people:ppl}})); setEd(null); toast(t("saved")); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
   const remove=async()=>{ setBusy(true); try{ setData(await api("delete-contact",{id:del.id})); setDel(null); setEd(null); toast(t("deleted")); }catch(x){ toast(x.message,"error"); } finally{ setBusy(false); } };
-  const tel=(n,name)=>n?e("a",{href:"tel:"+n.replace(/[^\d+]/g,""),className:"mc-tel","aria-label":t("mc_call",{n:name}),style:{color:"#F16A6F",textDecoration:"none",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}},e("bdi",{dir:"ltr"},"📞 "+n)):null;
+  const tel=(n,who)=>e("a",{href:"tel:"+n.replace(/[^\d+]/g,""),className:"mc-tel","aria-label":t("mc_call",{n:who}),style:{color:"#F16A6F",textDecoration:"none",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}},e("bdi",{dir:"ltr"},"📞 "+n));
+  const setP=(i,k,v)=>{ setEd(x=>({...x,people:x.people.map((p,j)=>j===i?{...p,[k]:v}:p)})); setErr(""); };
   const field=(id,label,k,ph,extra)=>e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:id},label),
     e(extra&&extra.area?"textarea":"input",{id,value:ed[k]||"",placeholder:ph||"",onChange:ev=>{const v=ev.target.value; setEd(x=>({...x,[k]:v})); setErr("");},
-      ...(extra&&extra.tel?{type:"tel",dir:"ltr",inputMode:"tel"}:{}),...(extra&&extra.area?{rows:3}:{}),style:{...IS,...(extra&&extra.area?{resize:"vertical"}:{})}}));
+      ...(extra&&extra.ltr?{dir:"ltr",type:"url",inputMode:"url",autoComplete:"off"}:{}),...(extra&&extra.area?{rows:3}:{}),style:{...IS,...(extra&&extra.area?{resize:"vertical"}:{})}}));
   return e("div",null,
     e("div",{style:{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap",alignItems:"center"}},
       e("input",{id:"mc-search","aria-label":t("mc_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("mc_search"),style:{...IS,flex:"1 1 260px",maxWidth:420}}),
       e("span",{style:{fontSize:"0.8rem",color:"#8A8583"}},t("mc_count",{n:list.length})),
-      e("button",{id:"mc-add",onClick:()=>{setErr("");setEd({name:"",phone:"",phone2:"",location:"",services:"",notes:""});},style:{...BP,marginInlineStart:"auto"}},t("mc_add"))),
+      e("button",{id:"mc-add",onClick:()=>{setErr("");setEd(clone(blank));},style:{...BP,marginInlineStart:"auto"}},t("mc_add"))),
     data.error&&e(ErrBox,{text:data.error}),
     !list.length?e(Empty,{text:t("mc_none")}):!rows.length?e(Empty,{text:t("mc_no_match")}):
     e("div",{id:"mc-list",style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:12}},rows.map(c=>e("div",{key:c.id,className:"mc-card",style:{...card,padding:"14px 16px",display:"flex",flexDirection:"column",gap:6,minWidth:0}},
       e("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}},
         e("b",{className:"tf-ut",dir:"auto",style:{fontSize:"0.98rem",minWidth:0,overflowWrap:"anywhere"}},c.name),
-        e("button",{className:"mc-edit",onClick:()=>{setErr("");setEd({...c});},style:{...BSm,flexShrink:0}},t("edit"))),
-      e("div",{style:{display:"flex",gap:14,flexWrap:"wrap",fontSize:"0.88rem"}},tel(c.phone,c.name),tel(c.phone2,c.name)),
-      c.location&&e("div",{style:{fontSize:"0.84rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"📍 ",e("bdi",{dir:"auto"},c.location)," ",
-        e("a",{href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.location),target:"_blank",rel:"noopener noreferrer",style:{color:"#93C5FD",fontSize:"0.78rem"}},t("mc_map"))),
+        e("button",{className:"mc-edit",onClick:()=>{setErr("");setEd({...blank,...c,people:c.people.length?c.people.map(p=>({...p})):[{name:"",phone:""}]});},style:{...BSm,flexShrink:0}},t("edit"))),
+      e("div",{className:"mc-people",style:{display:"flex",flexDirection:"column",gap:3,fontSize:"0.86rem"}},c.people.map((p,i)=>e("div",{key:i,style:{display:"flex",gap:8,flexWrap:"wrap",alignItems:"baseline"}},
+        p.name&&e("bdi",{dir:"auto",style:{color:"#C9C6C4"}},p.name),tel(p.phone,p.name||c.name)))),
+      (c.location||c.locationLink)&&e("div",{style:{fontSize:"0.84rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"📍 ",c.location?e("bdi",{dir:"auto"},c.location):null,c.location?" ":null,
+        e("a",{className:"mc-map",href:c.locationLink||"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.location),target:"_blank",rel:"noopener noreferrer",style:{color:"#93C5FD",fontSize:"0.78rem"}},c.locationLink?t("mc_open_loc"):t("mc_map"))),
       c.services&&e("div",{style:{fontSize:"0.82rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"🛠️ ",e("bdi",{dir:"auto"},c.services)),
       c.notes&&e("div",{className:"tf-ut",dir:"auto",style:{fontSize:"0.8rem",color:"#8A8583",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},c.notes),
-      e("div",{style:{fontSize:"0.72rem",color:"#6B6563",marginTop:"auto"}},t("mc_updated",{p:c.by?pname(c.by):"—",d:fmtDay(c.updated)}))))),
-    ed&&e(Modal,{title:ed.id?t("mc_edit"):t("mc_new"),onClose:()=>setEd(null),w:560},
+      e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:"auto"}},t("mc_updated",{p:c.by?pname(c.by):"—",d:fmtDay(c.updated)}))))),
+    ed&&e(Modal,{title:ed.id?t("mc_edit"):t("mc_new"),onClose:()=>setEd(null),w:600},
+      e("div",{style:{marginBottom:14}},field("mc-name",t("mc_name"),"name",t("mc_name_ph"))),
+      e("fieldset",{id:"mc-people",style:{border:"1px solid #332C2B",borderRadius:10,padding:"10px 12px 12px",marginBottom:14}},
+        e("legend",{style:{padding:"0 6px",fontSize:"0.8rem",fontWeight:700,color:"#C9C6C4"}},t("mc_people")),
+        ed.people.map((p,i)=>e("div",{key:i,className:"mc-p-row",style:{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr) 36px",gap:8,alignItems:"end",marginBottom:8}},
+          e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"mc-p-name-"+i},t("mc_p_name")),e("input",{id:"mc-p-name-"+i,value:p.name,placeholder:t("mc_p_name_ph"),onChange:ev=>setP(i,"name",ev.target.value),style:IS})),
+          e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:"mc-p-phone-"+i},t("mc_p_phone")),e("input",{id:"mc-p-phone-"+i,type:"tel",dir:"ltr",inputMode:"tel",value:p.phone,placeholder:"01xxxxxxxxx",onChange:ev=>setP(i,"phone",ev.target.value),style:IS})),
+          e("button",{className:"mc-p-del","aria-label":t("mc_p_remove"),title:t("mc_p_remove"),disabled:ed.people.length<2,onClick:()=>setEd(x=>({...x,people:x.people.filter((_,j)=>j!==i)})),
+            style:{...BSm,height:42,padding:0,color:ed.people.length<2?"#6B6563":"#FCA5A5"}},"✕"))),
+        e("button",{id:"mc-p-add",disabled:ed.people.length>=20,onClick:()=>setEd(x=>({...x,people:[...x.people,{name:"",phone:""}]})),style:{...BSm,marginTop:2}},t("mc_p_add"))),
       e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,marginBottom:14}},
-        e("div",{style:{gridColumn:"1 / -1"}},field("mc-name",t("mc_name"),"name",t("mc_name_ph"))),
-        field("mc-phone",t("mc_phone"),"phone","01xxxxxxxxx",{tel:true}),field("mc-phone2",t("mc_phone2"),"phone2","",{tel:true}),
-        e("div",{style:{gridColumn:"1 / -1"}},field("mc-location",t("mc_location"),"location",t("mc_location_ph"))),
+        field("mc-location",t("mc_location"),"location",t("mc_location_ph")),
+        field("mc-link",t("mc_link"),"locationLink",t("mc_link_ph"),{ltr:true}),
         e("div",{style:{gridColumn:"1 / -1"}},field("mc-services",t("mc_services"),"services",t("mc_services_ph"))),
         e("div",{style:{gridColumn:"1 / -1"}},field("mc-notes",t("mc_notes"),"notes","",{area:true}))),
       e(ErrBox,{text:err}),
@@ -1861,6 +1884,7 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
     p.status==="submitted"&&!lead&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#A78BFA"}},t("pr_wait_note")),
     p.status==="submitted"&&lead&&selfSubmitted&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#F59E0B"}},t("pr_self_note")),
     ["approved","ordered"].includes(p.status)&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#8A8583"}},t("pr_receive_hint")),
+    !CFG.prPartial&&CFG.me.canReceivePr&&["approved","ordered"].includes(p.status)&&e("div",{id:"pr-partial-off",style:{marginTop:8,fontSize:"0.8rem",color:"#F59E0B",lineHeight:1.5}},t("pr_partial_off")),
     p.status==="partial"&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#F59E0B"}},t("pr_partial_hint")),
     !CFG.me.canReceivePr&&["approved","ordered","partial"].includes(p.status)&&e("div",{id:"pr-wait-recv",style:{marginTop:8,fontSize:"0.8rem",color:"#38BDF8"}},
       t("pr_wait_recv",{names:(CFG.people.filter(x=>x.recvPr&&x.active!==false).map(x=>x.name).join(AR()?"، ":", "))||t("pr_rule_nobody")})),
@@ -1921,7 +1945,10 @@ function ReceivePRModal({p,onClose,onSave}){
       l.left?e("div",{style:{display:"grid",gridTemplateColumns:"minmax(0,140px) minmax(0,1fr)",gap:10,marginTop:8,alignItems:"start"}},
         e("div",null,e("label",{style:LS,htmlFor:"rcv-q-"+l.i},t("rcv_now")),
           e("input",{id:"rcv-q-"+l.i,className:"rcv-q",type:"number",min:0,max:l.left,inputMode:"numeric",value:q[l.i],onChange:ev=>{setAt(q,setQ,l.i,ev.target.value);setErr("");},style:IS}),
-          e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left}))),
+          e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left})),
+          e("div",{style:{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}},
+            e("button",{className:"rcv-line-all","aria-pressed":q[l.i]===String(l.left),onClick:()=>{setAt(q,setQ,l.i,String(l.left));setErr("");},style:{...BSm,padding:"3px 8px",fontSize:"0.72rem",background:q[l.i]===String(l.left)?"#064E3B":BSm.background,color:q[l.i]===String(l.left)?"#D1FAE5":BSm.color}},"✓ "+t("rcv_line_all")),
+            e("button",{className:"rcv-line-none","aria-pressed":Number(q[l.i]||0)===0,onClick:()=>{setAt(q,setQ,l.i,"0");setAt(sn,setSn,l.i,"");setErr("");},style:{...BSm,padding:"3px 8px",fontSize:"0.72rem",background:Number(q[l.i]||0)===0?"#7F1D1D":BSm.background,color:Number(q[l.i]||0)===0?"#FECACA":BSm.color}},"✕ "+t("rcv_line_none")))),
         e("div",null,e("label",{style:LS,htmlFor:"rcv-sn-"+l.i},t("rcv_sn")),
           e("textarea",{id:"rcv-sn-"+l.i,rows:2,dir:"ltr",value:sn[l.i],onChange:ev=>{setAt(sn,setSn,l.i,ev.target.value);setErr("");},style:{...IS,minHeight:58,lineHeight:1.5,resize:"vertical",fontFamily:"monospace"}})))
         :e("div",{style:{fontSize:"0.8rem",color:"#34D399",marginTop:6}},"✓ "+t("rcv_all_in")))),
@@ -2054,11 +2081,28 @@ const NAV = {
 const TITLE = {home:"title_home",mine:"nav_mine",kb:"nav_kb",queue:"nav_queue",dash:"title_dash",approvals:"nav_approvals",rules:"nav_rules",admin:"nav_admin",assets:"title_assets",report:"title_report",stock:"title_stock",purchases:"nav_pr",contacts:"title_contacts"};
 
 /* Company logo on a white tile (it's drawn for a light background). */
-function BrandLogo({h,id}){ return e("div",{id,style:{background:"#fff",borderRadius:10,padding:"6px 10px",display:"inline-flex",alignItems:"center",justifyContent:"center",lineHeight:0}},
-  e("img",{src:"/brand/logo.png",alt:"Dar El Salam United",height:h,style:{height:h,width:"auto",display:"block"}})); }
-function Center({children}){ return e("div",{style:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:24}},e("div",{style:{...card,padding:32,maxWidth:460,textAlign:"center"}},
-  e("div",{style:{marginBottom:16}},e(BrandLogo,{h:96,id:"login-logo"})),
-  e("div",{style:{fontSize:"1.4rem",fontWeight:800,marginBottom:14}},"IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),children)); }
+/* Company logo (transparent, with a white outline so it reads on the dark background — same file as Taskflow). */
+function BrandLogo({h,id}){ return e("img",{id,src:"/brand/logo-dark.png",alt:"Dar El Salam United",height:h,style:{height:h,width:"auto",display:"block",objectFit:"contain",filter:"drop-shadow(0 6px 24px #00000066)"}}); }
+/* Sign-in page and loading / error screens: the same look as the Taskflow sign-in page. */
+function Center({children,brand}){ return e("div",{style:{minHeight:"100vh",background:"radial-gradient(ellipse 80% 60% at 50% 0%, #2B1416 0%, #1A0E0F 35%, #0C0808 100%)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}},
+  e("div",{id:"login-card",style:{width:"min(430px,100%)",background:"#211C1D",border:"1px solid #ffffff0F",borderRadius:20,padding:"44px 40px",textAlign:"center",boxShadow:"0 24px 70px #00000070"}},
+    e("div",{style:{display:"flex",justifyContent:"center",marginTop:-10,marginBottom:8}},e(BrandLogo,{h:130,id:"login-logo"})),
+    e("div",{dir:"rtl",lang:"ar",style:{fontSize:"1.25rem",fontWeight:700,color:"#F5F2F0",marginBottom:4}},"شركة دار السلام المتحدة"),
+    e("div",{dir:"ltr",lang:"en",style:{fontSize:"1.35rem",fontWeight:800,color:"#FFFFFF",marginBottom:8,letterSpacing:-0.3}},"Dar El Salam United"),
+    e("div",{style:{fontSize:"0.72rem",fontWeight:600,color:"#8A8583",letterSpacing:2,textTransform:"uppercase",marginBottom:22}},t("login_system")),
+    e("div",{style:{height:1,background:"#ffffff14",margin:"0 0 22px"}}),
+    children)); }
+function LoginCard({msg,lang,onLang}){ return e(Center,null,
+  e("div",{style:{display:"flex",justifyContent:"center",marginBottom:22}},
+    e("div",{role:"group","aria-label":"Language / اللغة",style:{display:"flex",background:"#00000040",border:"1px solid #ffffff14",borderRadius:24,padding:3}},
+      [["en","English"],["ar","العربية"]].map(([code,lbl])=>e("button",{key:code,id:"login-lang-"+code,lang:code,"aria-pressed":lang===code,onClick:()=>{ if(lang!==code) onLang(); },
+        style:{background:lang===code?"#E11A22":"transparent",border:"none",borderRadius:20,color:lang===code?"#fff":"#B9B3AF",cursor:"pointer",fontSize:"0.85rem",fontWeight:700,padding:"7px 22px"}},lbl)))),
+  e("div",{style:{fontSize:"0.85rem",color:"#B9B3AF",marginBottom:16}},t("login_sub")),
+  msg&&e("div",{role:"alert",style:{background:msg.ok?"#064E3B":"#7F1D1D",border:"1px solid "+(msg.ok?"#34D399":"#EF4444"),color:msg.ok?"#D1FAE5":"#FCA5A5",borderRadius:10,padding:"12px 16px",marginBottom:16,fontSize:"0.82rem",textAlign:"start"}},(msg.ok?"":"⚠ ")+msg.text),
+  e("a",{id:"login-zoho",href:"/api/auth-login",style:{display:"flex",alignItems:"center",justifyContent:"center",gap:12,background:"#E11A22",borderRadius:12,padding:"16px 20px",textDecoration:"none",boxShadow:"0 0 30px #E11A2255, 0 8px 24px #00000044"}},
+    e("div",{"aria-hidden":"true",style:{width:26,height:26,background:"#fff",borderRadius:5,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,color:"#E11A22",fontSize:"1rem",flexShrink:0}},"Z"),
+    e("span",{style:{color:"#fff",fontWeight:700,fontSize:"1.02rem"}},t("login_btn"))),
+  e("div",{style:{marginTop:20,fontSize:"0.7rem",color:"#8A8583"}},t("login_only"))); }
 
 function App(){
   const [phase,setPhase]=useState("loading"); /* loading | login | setup | error | ready */
@@ -2098,7 +2142,7 @@ function App(){
   const qs=new URLSearchParams(location.search), qerr=qs.get("error");
   const loginMsg=qerr&&S["err_"+qerr]?{text:t("err_"+qerr)}:qs.get("signed_out")?{text:t("signed_out"),ok:true}:null;
   if(phase==="loading") return e(Center,null,e("div",{style:{color:"#F16A6F"}},t("loading")));
-  if(phase==="login") return e(Center,null,e("h1",{style:{fontSize:"1.15rem",marginBottom:10}},t("login_title")),e("p",{style:{color:"#8A8583",fontSize:"0.9rem",lineHeight:1.6,marginBottom:20}},t("login_sub")),loginMsg&&e("div",{role:"alert",style:{background:loginMsg.ok?"#064E3B":"#7F1D1D",border:"1px solid "+(loginMsg.ok?"#34D399":"#EF4444"),color:loginMsg.ok?"#D1FAE5":"#FCA5A5",borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:"0.85rem"}},loginMsg.text),e("a",{href:"/api/auth-login",style:{...BP,display:"inline-block",textDecoration:"none"}},t("login_btn")),e("div",{style:{marginTop:16}},langBtn));
+  if(phase==="login") return e(LoginCard,{msg:loginMsg,lang,onLang:toggleLang});
   if(phase==="setup") return e(Center,null,e("h1",{style:{fontSize:"1.15rem",marginBottom:10}},t("setup_title")),e("p",{style:{color:"#8A8583",fontSize:"0.9rem",lineHeight:1.6,marginBottom:18}},t("setup_sub")),e("button",{onClick:load,style:BS},t("retry")));
   if(phase==="error") return e(Center,null,e("h1",{style:{fontSize:"1.15rem",marginBottom:10}},t("load_err")),e("p",{style:{color:"#FCA5A5",fontSize:"0.85rem",marginBottom:18}},loadErr),e("button",{onClick:load,style:BS},t("retry")));
 
@@ -2140,7 +2184,7 @@ function App(){
     catch(x){ setAErr(x.message); } finally{ setABusy(false); } };
 
   const sidebar=e("nav",{className:"sidebar"+(nav?" open":""),style:{width:256,background:"#1A1717",borderInlineEnd:"1px solid #332C2B",display:"flex",flexDirection:"column",flexShrink:0,height:"100vh",position:"sticky",top:0}},
-    e("div",{style:{padding:"16px 18px 14px",borderBottom:"1px solid #332C2B"}},e("div",{style:{marginBottom:10}},e(BrandLogo,{h:44,id:"side-logo"})),e("div",{style:{fontSize:"1.25rem",fontWeight:800}},"IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},t("app_sub"))),
+    e("div",{style:{padding:"16px 18px 14px",borderBottom:"1px solid #332C2B"}},e("div",{style:{display:"flex",alignItems:"center",gap:10}},e("div",{style:{flexShrink:0}},e(BrandLogo,{h:52,id:"side-logo"})),e("div",{style:{fontSize:"1.15rem",fontWeight:800,letterSpacing:-0.3,whiteSpace:"nowrap"}},"IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk"))),e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:8}},t("app_sub"))),
     e("div",{style:{padding:"12px 10px",flex:1,overflowY:"auto"}},
       e("button",{id:"new-ticket",onClick:()=>setNewT({cat:null}),style:{...BP,width:"100%",marginBottom:14}},t("new_ticket_btn")),
       navItems.map(([k,ic,l])=>e("button",{key:k,id:"nav-"+k,onClick:()=>go(k),"aria-current":cur===k?"page":undefined,style:{display:"flex",alignItems:"center",gap:10,width:"100%",padding:"10px 12px",borderRadius:8,border:"none",background:cur===k?"#E11A2222":"transparent",color:cur===k?"#F16A6F":"#C9C6C4",fontWeight:cur===k?700:500,marginBottom:2,textAlign:"start"}},e("span",null,ic),e("span",{style:{flex:1}},t(l)),

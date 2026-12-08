@@ -957,19 +957,30 @@ async function tests() {
   // ── Maintenance contacts (IT team) ──
   {
     ok((await call("sara@dar.test", "list-contacts")).status === 403, "employees can't see maintenance contacts");
-    ok((await call("karim@dar.test", "list-contacts")).body.ready === true && (await call("karim@dar.test", "list-contacts")).body.contacts.length === 0, "the list starts empty");
-    ok((await call("karim@dar.test", "save-contact", { contact: { name: "", phone: "0100" } })).status === 400, "a contact needs a name");
-    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", phone: "" } })).status === 400, "…and a phone number");
-    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", phone: "call me" } })).status === 400, "phone numbers must look like numbers");
-    r = await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co — أحمد", phone: "+20 100 123 4567", phone2: "02-2345678", location: "Shoubra, Cairo", services: "Laptops, printers", notes: "Ask for Ahmed" } });
+    const lc = (await call("karim@dar.test", "list-contacts")).body;
+    ok(lc.ready === true && lc.v37 === true && lc.contacts.length === 0, "the list starts empty");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "", people: [{ name: "", phone: "0100123" }] } })).status === 400, "a contact needs a name");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [] } })).status === 400, "…and at least one phone number");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "Ali", phone: "" }] } })).status === 400, "every contact person needs a number");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "", phone: "call me" }] } })).status === 400, "phone numbers must look like numbers");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", people: [{ name: "", phone: "0100123" }], locationLink: "javascript:alert(1)" } })).status === 400, "the location link must be an https:// link");
+    r = await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co — ورشة", people: [{ name: "Mohamed", phone: "+20 100 123 4567" }, { name: "أحمد", phone: "02-2345678" }, { name: "", phone: "01112223334" }],
+      location: "Shoubra, Cairo", locationLink: "https://maps.app.goo.gl/abc123", services: "Laptops, printers", notes: "Ask for Ahmed" } });
     const fc = r.body.contacts[0];
-    ok(r.status === 200 && fc.name === "Fix Co — أحمد" && fc.phone2 === "02-2345678" && fc.location === "Shoubra, Cairo" && fc.by === PP["karim@dar.test"].id, "a technician adds a contact (name, numbers, location, services, notes)");
-    r = await call("omar@dar.test", "save-contact", { contact: { ...fc, location: "Nasr City" } });
-    ok(r.body.contacts[0].location === "Nasr City" && r.body.contacts.length === 1, "any IT member can edit it");
+    ok(r.status === 200 && fc.name === "Fix Co — ورشة" && fc.people.length === 3 && fc.people[1].name === "أحمد" && fc.people[1].phone === "02-2345678" && fc.location === "Shoubra, Cairo" && fc.locationLink === "https://maps.app.goo.gl/abc123" && fc.by === PP["karim@dar.test"].id,
+      "a technician adds a contact with several names & numbers, a written location and a location link");
+    r = await call("omar@dar.test", "save-contact", { contact: { ...fc, people: fc.people.slice(0, 1), locationLink: "" } });
+    ok(r.body.contacts[0].people.length === 1 && r.body.contacts[0].locationLink === "" && r.body.contacts.length === 1, "any IT member can edit it (remove people, clear the link)");
+    // contacts saved before section 37 (only phone / phone2) still show their numbers
+    await pool.query("insert into maintenance_contacts (name, phone, phone2) values ('Old Shop', '0100000001', '0100000002')");
+    const old = (await call("karim@dar.test", "list-contacts")).body.contacts.find(c => c.name === "Old Shop");
+    ok(old && old.people.length === 2 && old.people[1].phone === "0100000002", "older contacts (one or two numbers) still show their numbers");
     ok((await call("sara@dar.test", "delete-contact", { id: fc.id })).status === 403, "employees can't delete");
     r = await call("karim@dar.test", "delete-contact", { id: fc.id });
-    ok(r.status === 200 && r.body.contacts.length === 0, "IT can delete a contact");
+    ok(r.status === 200 && !r.body.contacts.some(c => c.id === fc.id), "IT can delete a contact");
   }
+  // ── An admin previewing as technician keeps the right to receive ──
+  ok((await call("hany@dar.test", "bootstrap", { viewAs: "agent" })).body.me.canReceivePr === true, "an admin previewing as a technician still sees the receiving tools");
   // ── Handheld IMEI 1 / IMEI 2 ──
   {
     const base = { isNew: true, asset: { type: "handheld", model: "Zebra TC21", serial: "Z-1", status: "in_stock", specs: { imei1: "35 209900 176148 1", imei2: "352099001761499" } } };

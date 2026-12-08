@@ -573,3 +573,17 @@ create table if not exists maintenance_contacts (
 );
 alter table maintenance_contacts enable row level security;
 alter table users add column if not exists can_receive_pr boolean not null default false;
+
+-- ════════════════════════════════════════════════════════════
+-- 37. Maintenance contacts: several contact people + location link (upgrade-safe).
+--     people = [{ "name": "...", "phone": "..." }, …] (one row per contact person, added with “+”);
+--     location_link = a map link (https://…); location stays as the written address / description.
+-- ════════════════════════════════════════════════════════════
+alter table maintenance_contacts add column if not exists people jsonb not null default '[]'::jsonb;
+alter table maintenance_contacts add column if not exists location_link text;
+alter table maintenance_contacts alter column phone drop not null;
+-- contacts saved before this section: their one or two numbers become contact rows
+update maintenance_contacts
+   set people = jsonb_build_array(jsonb_build_object('name', '', 'phone', phone))
+             || case when coalesce(phone2, '') <> '' then jsonb_build_array(jsonb_build_object('name', '', 'phone', phone2)) else '[]'::jsonb end
+ where people = '[]'::jsonb and coalesce(phone, '') <> '';
