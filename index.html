@@ -55,7 +55,8 @@ const {useState,useEffect,useRef,useCallback} = React;
 
 /* ═════════ Language (remembered in this browser) ═════════ */
 let LANG = (()=>{ try{ return localStorage.getItem("ithd_lang")||"en"; }catch(_){ return "en"; } })();
-const applyDir = () => { document.documentElement.dir = LANG==="ar"?"rtl":"ltr"; document.documentElement.lang = LANG; };
+const applyDir = () => { document.documentElement.dir = LANG==="ar"?"rtl":"ltr"; document.documentElement.lang = LANG;
+  document.title = LANG==="ar" ? "قسم الدعم الفني · دار السلام" : "IT Help Desk · Dar El Salam"; };   // browser tab title follows the language
 applyDir();
 const AR = () => LANG==="ar";
 const L = o => o==null ? "" : typeof o==="string" ? o : (o[LANG] || o.en || o.ar || "");
@@ -393,7 +394,6 @@ const S = {
   toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"],
   pr_receive_more:["Receive more","استلام المزيد"],
   pr_partial_off:["⚠ Recording what arrived and what didn't is switched off until schema.sql section 35 is run in Supabase. Until then, “Receive items” adds everything on the request to stock.","⚠ تسجيل ما وصل وما لم يصل غير مفعّل حتى يتم تشغيل القسم 35 من schema.sql في Supabase. حتى ذلك الحين، «استلام الأصناف» يضيف كل أصناف الطلب للمخزون."],
-  rcv_line_all:["All arrived","وصل كله"], rcv_line_none:["Didn't arrive","لم يصل"],
   pr_tab_recv:["To receive","للاستلام"], pr_tab_mine:["My requests","طلباتي"],
   pr_rule_recv:["You can receive purchase requests. Open one under “To receive”, enter what arrived and what didn't — only what arrived is added to stock. You can also create your own requests.","يمكنك استلام طلبات الشراء. افتح الطلب من «للاستلام» وأدخل ما وصل وما لم يصل — يُضاف للمخزون ما وصل فقط. ويمكنك أيضًا إنشاء طلباتك."],
   pr_rule_create:["You can create purchase requests and follow them under “My requests”. Receiving the items into stock is done by: {names}.","يمكنك إنشاء طلبات الشراء ومتابعتها من «طلباتي». استلام الأصناف وإضافتها للمخزون يقوم به: {names}."],
@@ -1936,8 +1936,7 @@ function ReceivePRModal({p,onClose,onSave}){
   const cols="40px repeat(5,minmax(0,1fr))";
   const cell={minWidth:0,overflowWrap:"anywhere",textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}, num={...cell,fontVariantNumeric:"tabular-nums"};
   const fieldW={width:"100%",boxSizing:"border-box",textAlign:"center"};
-  const small={...BSm,padding:"3px 8px",fontSize:"0.72rem"};
-  return e(Modal,{title:"📥 "+t("rcv_title",{id:p.id}),onClose,w:1000},
+    return e(Modal,{title:"📥 "+t("rcv_title",{id:p.id}),onClose,w:1000},
     e("div",{style:{fontSize:"0.82rem",color:"#8A8583",marginBottom:12,lineHeight:1.5}},t("rcv_hint")),
     e("div",{style:{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}},
       e("button",{id:"rcv-all",onClick:()=>{setQ(open.map(l=>String(l.left)));setErr("");},style:BSm},t("rcv_fill_all")),
@@ -1953,10 +1952,7 @@ function ReceivePRModal({p,onClose,onSave}){
           l.got?e("div",{style:{fontSize:"0.7rem",color:"#8A8583",marginTop:2}},t("rcv_before")+": "+l.got):null),
         l.left?e("div",{style:cell},
           e("input",{id:"rcv-q-"+l.i,className:"rcv-q","aria-label":t("rcv_col_got")+": "+l.name,type:"number",min:0,max:l.left,inputMode:"numeric",value:q[l.i],onChange:ev=>{setAt(q,setQ,l.i,ev.target.value);setErr("");},style:{...IS,...fieldW}}),
-          e("div",{style:{fontSize:"0.7rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left})),
-          e("div",{style:{display:"flex",gap:6,marginTop:6,flexWrap:"wrap",justifyContent:"center"}},
-            e("button",{className:"rcv-line-all","aria-pressed":q[l.i]===String(l.left),onClick:()=>{setAt(q,setQ,l.i,String(l.left));setErr("");},style:{...small,background:q[l.i]===String(l.left)?"#064E3B":BSm.background,color:q[l.i]===String(l.left)?"#D1FAE5":BSm.color}},"✓ "+t("rcv_line_all")),
-            e("button",{className:"rcv-line-none","aria-pressed":Number(q[l.i]||0)===0,onClick:()=>{setAt(q,setQ,l.i,"0");setAt(sn,setSn,l.i,"");setErr("");},style:{...small,background:Number(q[l.i]||0)===0?"#7F1D1D":BSm.background,color:Number(q[l.i]||0)===0?"#FECACA":BSm.color}},"✕ "+t("rcv_line_none"))))
+          e("div",{style:{fontSize:"0.7rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left})))
           :e("div",{style:{...cell,fontSize:"0.8rem",color:"#34D399"}},"✓ "+t("rcv_all_in")),
         l.left?e("textarea",{id:"rcv-sn-"+l.i,"aria-label":t("rcv_col_sn")+": "+l.name,rows:3,dir:"ltr",value:sn[l.i],disabled:Number(q[l.i]||0)===0,placeholder:t("sn_add_ph"),
             onChange:ev=>{setAt(sn,setSn,l.i,ev.target.value);setErr("");},style:{...IS,...fieldW,minHeight:72,lineHeight:1.5,resize:"vertical",fontFamily:"monospace",opacity:Number(q[l.i]||0)===0?0.5:1}})
