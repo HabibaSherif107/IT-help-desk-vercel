@@ -405,7 +405,7 @@ const S = {
   rcv_sn:["Serial numbers (optional, one per line)","الأرقام التسلسلية (اختياري، رقم في كل سطر)"], rcv_all_in:["All received","تم استلامه كاملًا"],
   rcv_fill_all:["Everything arrived","وصل كل شيء"], rcv_fill_none:["Clear","مسح"], rcv_save:["Add to stock","إضافة للمخزون"], rcv_need:["Enter how many of at least one item arrived.","أدخل عدد ما وصل من صنف واحد على الأقل."],
   rcv_bad_qty:["“{n}”: enter a whole number from 0 to {m}.","«{n}»: أدخل رقمًا صحيحًا من 0 إلى {m}."], rcv_bad_sn:["“{n}”: more serial numbers than units received.","«{n}»: عدد الأرقام التسلسلية أكثر من الوحدات المستلمة."],
-  pr_got:["Received {g} of {q}","استُلم {g} من {q}"], pr_partial_hint:["Partly received: press “Receive more” when the rest arrives. If it won't arrive, the IT manager can close the request.","استلام جزئي: اضغط «استلام المزيد» عند وصول الباقي. إن لم يصل، يمكن لمدير تقنية المعلومات إغلاق الطلب."],
+  pr_got:["Received {g}/{q}","استُلم {g}/{q}"], pr_partial_hint:["Partly received: press “Receive more” when the rest arrives. If it won't arrive, the IT manager can close the request.","استلام جزئي: اضغط «استلام المزيد» عند وصول الباقي. إن لم يصل، يمكن لمدير تقنية المعلومات إغلاق الطلب."],
   pr_short:["Close — rest won't arrive","إغلاق — الباقي لن يصل"], pr_short_reason:["Why won't the rest arrive? *","لماذا لن يصل الباقي؟ *"], pr_short_go:["Close request","إغلاق الطلب"], pr_short_back:["Back","رجوع"],
   pr_short_note:["Closed with items missing","أُغلق مع أصناف ناقصة"], toast_pr_partial:["Partly received — stock updated","استلام جزئي — تم تحديث المخزون"], toast_pr_closed:["Request closed","تم إغلاق الطلب"], rs_cancelled:["Cancelled","أُلغيت"],
   toast_pr_rejected:["Rejected","تم الرفض"], toast_pr_ordered:["Marked as ordered","تم تسجيله كمطلوب"], toast_pr_received:["Received — stock updated","تم الاستلام وتحديث المخزون"],
@@ -1748,7 +1748,8 @@ function prSheetHtml(p){
   const prLink=raw=>{ let u; try{ u=new URL(String(raw).trim()); }catch(_){ return ""; } if(!/^https?:$/.test(u.protocol)) return "";
     const host=u.hostname.replace(/^www\./,"");
     return `<a class="lnk" href="${htmlEsc(u.href)}" target="_blank" rel="noopener noreferrer">${htmlEsc(t("pr_print_link"))}</a><div class="host"><bdi>${htmlEsc(host)}</bdi></div>`; };
-  const lines=p.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.name)}</td><td>${l.link?prLink(l.link):""}</td><td class="n">${l.qty}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.total)}</td></tr>`).join("");
+  const got=l=>["partial","received"].includes(p.status)?`<div class="got${l.got>=l.qty?" ok":""}">${htmlEsc(t("pr_got",{g:l.got,q:l.qty}))}</div>`:"";
+  const lines=p.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.name)}${got(l)}</td><td>${l.link?prLink(l.link):""}</td><td class="n">${l.qty}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.total)}</td></tr>`).join("");
   const sig=(label,id,ts)=>`<div class="sig"><div><b>${htmlEsc(label)}:</b> ${htmlEsc(id?pname(id):"")}</div><div><b>${htmlEsc(t("signature"))}:</b> ____________________</div><div><b>${htmlEsc(t("h_date"))}:</b> ${ts?htmlEsc(fmtDay(ts)):""}</div></div>`;
   const decided=p.status!=="rejected"&&p.decidedBy;
   // What happened so far, so a draft / ordered / cancelled sheet says where the request stands.
@@ -1765,7 +1766,7 @@ function prSheetHtml(p){
     .hd{display:flex;align-items:center;gap:18px;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #7a1016} .logo{height:64px;width:auto;flex-shrink:0}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
     .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
-    tfoot td{font-weight:700;background:#f3e9e9}
+    tfoot td{font-weight:700;background:#f3e9e9} .got{font-size:11px;font-weight:700;color:#b45309;margin-top:2px} .got.ok{color:#047857}
     .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0} .banner.cx{border-color:#b91c1c;color:#b91c1c}
     .facts{margin-top:12px;font-size:13px;line-height:1.9} .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
     a{color:#111} html,body{background:#fff} body{margin:0;padding:40px;width:794px;box-sizing:border-box}</style></head><body>
@@ -1865,8 +1866,11 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
         ["#",t("l_item"),t("l_link"),t("l_qty"),t("l_unit"),t("l_total")].map((h,i)=>e("span",{key:i,style:i>=3?{...cell,textAlign:"end"}:cell},h))),
       p.lines.map((l,i)=>e("div",{key:i,style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"9px 12px",borderTop:"1px solid #231F1E",fontSize:"0.85rem",alignItems:"center"}},
         e("span",{style:{color:"#8A8583"}},i+1),
-        e("div",{style:cell},U(l.name),l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||"")),
-          (p.status==="partial"||(p.status==="received"&&l.got<l.qty))&&e("div",{className:"pr-got",style:{fontSize:"0.72rem",color:l.got>=l.qty?"#34D399":"#F59E0B"}},t("pr_got",{g:l.got,q:l.qty}))),
+        e("div",{style:cell},
+          e("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},U(l.name),
+            ["partial","received"].includes(p.status)&&e("span",{className:"pr-got",style:{fontSize:"0.72rem",fontWeight:700,whiteSpace:"nowrap",borderRadius:20,padding:"1px 8px",
+              color:l.got>=l.qty?"#34D399":"#F59E0B",border:"1px solid "+(l.got>=l.qty?"#34D39966":"#F59E0B66"),background:l.got>=l.qty?"#34D39914":"#F59E0B14"}},t("pr_got",{g:l.got,q:l.qty}))),
+          l.stock&&e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},"📦 "+((stock.find(s=>s.id===l.stock)||{}).name||""))),
         e("span",{style:cell},l.link?e("a",{href:l.link,target:"_blank",rel:"noopener noreferrer",style:{color:"#F16A6F"}},t("pr_open_link")):"—"),
         e("span",{style:num},l.qty),e("span",{style:num},money(l.price)),e("span",{style:{...num,fontWeight:600}},money(l.total)))),
       e("div",{style:{display:"grid",gridTemplateColumns:cols,gap:12,padding:"11px 12px",borderTop:"1px solid #332C2B",background:"#1A1717",fontWeight:800}},
@@ -1952,7 +1956,8 @@ function ReceivePRModal({p,onClose,onSave}){
           l.got?e("div",{style:{fontSize:"0.7rem",color:"#8A8583",marginTop:2}},t("rcv_before")+": "+l.got):null),
         l.left?e("div",{style:cell},
           e("input",{id:"rcv-q-"+l.i,className:"rcv-q","aria-label":t("rcv_col_got")+": "+l.name,type:"number",min:0,max:l.left,inputMode:"numeric",value:q[l.i],onChange:ev=>{setAt(q,setQ,l.i,ev.target.value);setErr("");},style:{...IS,...fieldW}}),
-          e("div",{style:{fontSize:"0.7rem",color:"#8A8583",marginTop:4}},t("rcv_left",{n:l.left})))
+          (()=>{ const v=String(q[l.i]).trim(), n=v===""?0:Number(v), bad=!Number.isInteger(n)||n<0||n>l.left, rest=bad?l.left:l.left-n;   // what's still missing after this delivery
+            return e("div",{className:"rcv-left",style:{fontSize:"0.72rem",fontWeight:600,marginTop:4,color:bad?"#FCA5A5":rest===0?"#34D399":"#F59E0B"}},bad?t("rcv_bad_qty",{n:l.name,m:l.left}):t("rcv_left",{n:rest})); })())
           :e("div",{style:{...cell,fontSize:"0.8rem",color:"#34D399"}},"✓ "+t("rcv_all_in")),
         l.left?e("textarea",{id:"rcv-sn-"+l.i,"aria-label":t("rcv_col_sn")+": "+l.name,rows:3,dir:"ltr",value:sn[l.i],disabled:Number(q[l.i]||0)===0,placeholder:t("sn_add_ph"),
             onChange:ev=>{setAt(sn,setSn,l.i,ev.target.value);setErr("");},style:{...IS,...fieldW,minHeight:72,lineHeight:1.5,resize:"vertical",fontFamily:"monospace",opacity:Number(q[l.i]||0)===0?0.5:1}})
