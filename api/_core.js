@@ -109,7 +109,7 @@ const specKind = (settings, type) => SPEC_TYPES.includes(type) ? "pc" : isHandhe
 // Laptop specs: processor, RAM, storage, Windows 11 compatibility, expected lifetime, recommendation.
 // Handheld specs: processor, RAM, storage, battery, current Android version, upgradeable to, expected lifetime, recommendation.
 const SPEC_KEYS = { cpu: 120, ram: 60, storage: 80, lifetime: 80 };
-const HANDHELD_KEYS = { battery: 80, androidNow: 40, androidUp: 40 };
+const HANDHELD_KEYS = { battery: 80, androidNow: 40, androidUp: 40, imei1: 20, imei2: 20 };
 const SPEC_RECS = ["keep", "replace_1y", "retire"];   // Keep (upgrade SSD/RAM if needed) · Replace within 1 year · Retire immediately
 function cleanSpecs(v, kind) {
   const o = v && typeof v === "object" ? v : {};
@@ -212,6 +212,16 @@ function check(res) {
   return res.data;
 }
 
+// May this person receive purchase requests (record what arrived and add it to stock)?
+// Admins always; other IT team members only when an admin ticked "Can receive purchase requests" (schema.sql section 36).
+// Before section 36 is run, every IT team member can (as before).
+async function canReceivePR(viewer, role) {
+  if (!isIT(role)) return false;
+  if (role === "admin") return true;
+  const r = await supabase.from("users").select("can_receive_pr").eq("id", viewer.id).maybeSingle();
+  if (r.error) return true;
+  return !!(r.data && r.data.can_receive_pr);
+}
 async function loadUsers() {
   return check(await supabase.from("users").select("*").order("name")) || [];
 }
@@ -260,10 +270,14 @@ async function loadConfig(viewer, roleOverride) {
   ]);
   const realRole = itRoleOf(viewer);
   const role = roleOverride || realRole;
+  const recvCol = users.some(u => "can_receive_pr" in u);
   const depts = {};
   for (const d of deptRows || []) depts[d.id] = { n: d.name || B(d.id, d.id), icon: d.icon || "🏢", sort: d.sort || 0 };
   return {
-    me: { id: viewer.id, role, name: viewer.name, realRole, viewAs: role !== realRole ? role : null },
+    me: { id: viewer.id, role, name: viewer.name, realRole, viewAs: role !== realRole ? role : null,
+      canReceivePr: isIT(role) && (!recvCol || role === "admin" || !!(users.find(u => u.id === viewer.id) || {}).can_receive_pr) },
+    // Who may receive purchase requests (schema.sql section 36): ticked IT people + admins. Before it's run, all IT.
+    prReceivers: isIT(role) && recvCol,
     // Direct team of an IT manager / admin: active people whose Manager (Users & roles) is this person.
     myTeam: isLead(role) ? users.filter(u => u.manager_id === viewer.id && u.active !== false).map(u => u.id) : [],
     supportEmail: isLead(role) ? SUPPORT_EMAIL() : undefined,
@@ -284,6 +298,7 @@ async function loadConfig(viewer, roleOverride) {
     prio: settings.prio, impacts: settings.impacts, urgencies: settings.urgencies, matrix: settings.matrix, statuses: settings.statuses,
     depts,
     people: users.map(u => ({
+      ...(isIT(role) && recvCol ? { recvPr: itRoleOf(u) === "admin" || (isIT(itRoleOf(u)) && !!u.can_receive_pr) } : {}),
       id: u.id, name: u.name, dept: u.dept_id, sector: u.sector || null, role: itRoleOf(u), active: u.active !== false,
       ...(role === "admin" ? { email: u.email, manager: u.manager_id, lastLogin: u.last_login_at ? new Date(u.last_login_at).getTime() : null, added: u.created_at ? new Date(u.created_at).getTime() : null } : {}),
     })),
@@ -377,6 +392,6 @@ async function notify(kind, t, ctx, toList, extra = {}, logKind) {
 
 module.exports = {
   supabase, logActivity, SUPPORT_EMAIL, IT_ROLES, STATUSES, OPEN_STATES, PRIOS, DEFAULT_SETTINGS, isOpenStatus, customStatuses,
-  itRoleOf, isIT, isLead, pickEscalationTarget, pickEmployeeEscalationTarget, ASSET_TYPES, ASSET_STATUSES, ASSET_LOCATIONS, COMPANY_SECTORS, shapeAsset, cleanSpecs, SPEC_TYPES, isHandheldType, specKind, DEFAULT_LISTS, LIST_KEYS, LIST_USAGE, inList, listLabel, dateStr, STOCK_CATEGORIES, STOCK_STATUSES, PR_STATUSES, str, bi, isColor, check, SetupRequired,
+  itRoleOf, isIT, isLead, canReceivePR, pickEscalationTarget, pickEmployeeEscalationTarget, ASSET_TYPES, ASSET_STATUSES, ASSET_LOCATIONS, COMPANY_SECTORS, shapeAsset, cleanSpecs, SPEC_TYPES, isHandheldType, specKind, DEFAULT_LISTS, LIST_KEYS, LIST_USAGE, inList, listLabel, dateStr, STOCK_CATEGORIES, STOCK_STATUSES, PR_STATUSES, str, bi, isColor, check, SetupRequired,
   loadUsers, loadSettings, loadConfig, shapeTicket, notify, buildEmail,
 };

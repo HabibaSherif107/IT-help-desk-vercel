@@ -130,6 +130,7 @@ function serve() {
       res.setHeader("Content-Type", f.type); if (u.searchParams.get("dl")) res.setHeader("Content-Disposition", `attachment; filename="${u.searchParams.get("dl")}"`); return res.end(f.buf); }
     if (u.pathname === "/__mails") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(mails.map(m => ({ to: m.to, subject: m.subject, text: m.text, html: m.html })))); }
     // Static files, like Vercel: /vendor/*.js and *.ttf are served as is (only that folder).
+    if (/^\/brand\/[\w.-]+\.png$/.test(u.pathname) && fs.existsSync(ROOT + u.pathname)) { res.setHeader("Content-Type", "image/png"); return res.end(fs.readFileSync(ROOT + u.pathname)); }
     if (/^\/vendor\/[\w.-]+\.(js|ttf)$/.test(u.pathname) && fs.existsSync(ROOT + u.pathname)) { res.setHeader("Content-Type", u.pathname.endsWith(".ttf") ? "font/ttf" : "application/javascript"); return res.end(fs.readFileSync(ROOT + u.pathname)); }
     res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(fs.readFileSync(ROOT + "/index.html"));
   }).listen(PORT);
@@ -722,6 +723,22 @@ async function tests() {
   ok((await call("karim@dar.test", "delete-pr", { id: prId })).status === 400, "an approved request can't be deleted");
   r = await call("karim@dar.test", "order-pr", { id: prId });
   ok(r.body.find(p => p.id === prId).status === "ordered", "marked as ordered");
+  // ── Who may receive (schema.sql section 36): ticked IT people + admins ──
+  {
+    const bk = (await call("karim@dar.test", "bootstrap")).body, bh = (await call("hany@dar.test", "bootstrap")).body;
+    ok(bk.prReceivers === true && bk.me.canReceivePr === false && bh.me.canReceivePr === true, "receiving needs permission: a technician can't by default, an admin always can");
+    ok((await call("karim@dar.test", "receive-pr", { id: prId })).status === 403 && (await call("omar@dar.test", "receive-pr", { id: prId })).status === 403, "…so the technician who created it (or the IT manager) can't receive it without the tick");
+    const P2 = (await call("hany@dar.test", "bootstrap")).body.people, pk = P2.find(x => x.email === "karim@dar.test"), pm = P2.find(x => x.email === "mona@dar.test"), po = P2.find(x => x.email === "omar@dar.test");
+    ok((await call("karim@dar.test", "admin-save-user", { user: { ...pk, canReceivePr: true } })).status === 403, "only an admin can give the permission");
+    await call("hany@dar.test", "admin-save-user", { user: { ...pm, canReceivePr: true } });
+    ok((await pool.query("select can_receive_pr from users where email = 'mona@dar.test'")).rows[0].can_receive_pr === false, "non-IT people can't be given it");
+    await call("hany@dar.test", "admin-save-user", { user: { ...pk, canReceivePr: true } });
+    await call("hany@dar.test", "admin-save-user", { user: { ...po, canReceivePr: true } });
+    const bk2 = (await call("karim@dar.test", "bootstrap")).body;
+    ok(bk2.me.canReceivePr === true && bk2.people.find(x => x.id === PP["karim@dar.test"].id).recvPr === true && bk2.people.find(x => x.id === PP["hany@dar.test"].id).recvPr === true && !bk2.people.find(x => x.id === PP["sara@dar.test"].id).recvPr,
+      "after the admin ticks him, the technician can receive; the IT team sees who can receive");
+    ok((await call("hany@dar.test", "admin-save-user", { user: { ...pk, canReceivePr: true, name: "karim" } })).status === 200 && (await call("karim@dar.test", "bootstrap")).body.me.canReceivePr === true, "editing the person keeps the tick");
+  }
   r = await call("karim@dar.test", "receive-pr", { id: prId });
   ok(r.body.prs.find(p => p.id === prId).status === "received", "marked as received");
   ok(r.body.items.find(i => i.id === hdmi.id).quantity === 13 && r.body.items.find(i => i.id === toner.id).quantity === 4 && r.body.items.find(i => i.id === toner.id).status === "in", "receiving adds linked lines to stock (HDMI 3+10, toner 0+4)");
@@ -936,6 +953,36 @@ async function tests() {
     const fpr = r.body.id; await call("karim@dar.test", "submit-pr", { id: fpr }); await call("omar@dar.test", "decide-pr", { id: fpr, approve: true });
     r = await call("karim@dar.test", "receive-pr", { id: fpr });
     ok(r.status === 200 && r.body.prs.find(p => p.id === fpr).status === "received" && r.body.prs.find(p => p.id === fpr).lines[0].got === 2, "receiving without quantities still takes everything in");
+  }
+  // ── Maintenance contacts (IT team) ──
+  {
+    ok((await call("sara@dar.test", "list-contacts")).status === 403, "employees can't see maintenance contacts");
+    ok((await call("karim@dar.test", "list-contacts")).body.ready === true && (await call("karim@dar.test", "list-contacts")).body.contacts.length === 0, "the list starts empty");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "", phone: "0100" } })).status === 400, "a contact needs a name");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", phone: "" } })).status === 400, "…and a phone number");
+    ok((await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co", phone: "call me" } })).status === 400, "phone numbers must look like numbers");
+    r = await call("karim@dar.test", "save-contact", { contact: { name: "Fix Co — أحمد", phone: "+20 100 123 4567", phone2: "02-2345678", location: "Shoubra, Cairo", services: "Laptops, printers", notes: "Ask for Ahmed" } });
+    const fc = r.body.contacts[0];
+    ok(r.status === 200 && fc.name === "Fix Co — أحمد" && fc.phone2 === "02-2345678" && fc.location === "Shoubra, Cairo" && fc.by === PP["karim@dar.test"].id, "a technician adds a contact (name, numbers, location, services, notes)");
+    r = await call("omar@dar.test", "save-contact", { contact: { ...fc, location: "Nasr City" } });
+    ok(r.body.contacts[0].location === "Nasr City" && r.body.contacts.length === 1, "any IT member can edit it");
+    ok((await call("sara@dar.test", "delete-contact", { id: fc.id })).status === 403, "employees can't delete");
+    r = await call("karim@dar.test", "delete-contact", { id: fc.id });
+    ok(r.status === 200 && r.body.contacts.length === 0, "IT can delete a contact");
+  }
+  // ── Handheld IMEI 1 / IMEI 2 ──
+  {
+    const base = { isNew: true, asset: { type: "handheld", model: "Zebra TC21", serial: "Z-1", status: "in_stock", specs: { imei1: "35 209900 176148 1", imei2: "352099001761499" } } };
+    r = await call("karim@dar.test", "save-asset", base);
+    const z = r.body.find(a => a.model === "Zebra TC21");
+    ok(r.status === 200 && z.specs.imei1 === "352099001761481" && z.specs.imei2 === "352099001761499", "a handheld saves IMEI 1 and IMEI 2 (spaces removed)");
+    ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...base.asset, serial: "Z-2", specs: { imei1: "12345" } } })).status === 400, "an IMEI must be 15 digits");
+    ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...base.asset, serial: "Z-2", specs: { imei1: "111111111111111", imei2: "111111111111111" } } })).status === 400, "IMEI 1 and IMEI 2 can't be the same");
+    ok((await call("karim@dar.test", "save-asset", { isNew: true, asset: { ...base.asset, serial: "Z-2", specs: { imei1: "352099001761499" } } })).status === 400, "an IMEI already on another device is refused");
+    r = await call("karim@dar.test", "save-asset", { isNew: false, asset: { ...z, specs: { ...z.specs, imei2: "" } } });
+    ok(r.status === 200 && r.body.find(a => a.id === z.id).specs.imei2 === "", "editing the same device keeps its own IMEI (not a clash) and can clear IMEI 2");
+    const zh = (await call("karim@dar.test", "asset-history", { id: z.id })).body;
+    ok(zh.some(h => h.kind === "edited" && h.changes.some(c => c.f === "spec.imei2" && c.from === "352099001761499" && c.to === null)), "IMEI changes are in the device history");
   }
   // ── Edit & resubmit a cancelled request: a new request starting from its items ──
   ok((await call("mona@dar.test", "save-pr", { pr: { copyOf: cpr, lines: [{ name: "x", qty: 1, price: 1 }] } })).status === 403, "(non-IT can't)");

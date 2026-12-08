@@ -437,6 +437,7 @@ async function handle(action, { body, viewer, role, me }) {
     // With section 35, body.lines = [{ id, qty, serials }] says how many of each line arrived now (a partial
     // delivery leaves the request "Partly received" until the rest arrives); without it, everything left arrives.
     // Each change is logged in the item's quantity history with the request number.
+    if (!(await IT.canReceivePR(viewer, role))) return bad("You don't have permission to receive purchase requests. Ask an admin.", 403);
     const partialOk = !(await supabase.from("purchase_request_lines").select("received_qty").limit(1)).error;
     if (!["approved", "ordered", ...(partialOk ? ["partial"] : [])].includes(pr.status)) return bad("Only approved or ordered requests can be received.");
     const lines = (check(await supabase.from("purchase_request_lines").select("*").eq("pr_id", pr.id)) || []).sort((a, b) => a.line_no - b.line_no);

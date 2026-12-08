@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5"/>
 <meta name="format-detection" content="telephone=no,email=no,address=no,date=no"/>
 <title>IT Help Desk · Dar El Salam</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png"/>
+<link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <style>
@@ -180,7 +183,7 @@ const S = {
   h_tag:["Tag","الرقم"], h_device:["Device","الجهاز"], h_holder:["Assigned to","مُسلّم إلى"], h_warranty:["Warranty","الضمان"], h_tickets:["Open / all tickets","مفتوحة / كل التذاكر"],
   bought:["bought {d}","شُري {d}"], expired:["expired","منتهي"], add_device:["+ Add device","+ إضافة جهاز"], new_device:["New device","جهاز جديد"],
   asset_tag:["Asset tag","رقم الأصل"], asset_tag_ph:["e.g. LT-0142","مثال: LT-0142"], a_type:["Type","النوع"], a_model:["Make & model","الشركة والطراز"], a_model_ph:["e.g. Dell Latitude 5440","مثال: Dell Latitude 5440"],
-  a_serial:["Serial number","الرقم التسلسلي"], a_owner:["Assigned to (person)","مُسلّم إلى (شخص)"], a_location:["Location (if not with a person)","الموقع (إن لم يكن مع شخص)"], a_location_ph:["e.g. HQ 2nd floor, IT store room","مثال: المقر الدور الثاني، مخزن التقنية"],
+  a_serial:["Serial number","الرقم التسلسلي"], sp_imei1:["IMEI 1","IMEI 1"], sp_imei2:["IMEI 2","IMEI 2"], sp_imei_ph:["15 digits (optional)","15 رقمًا (اختياري)"], a_owner:["Assigned to (person)","مُسلّم إلى (شخص)"], a_location:["Location (if not with a person)","الموقع (إن لم يكن مع شخص)"], a_location_ph:["e.g. HQ 2nd floor, IT store room","مثال: المقر الدور الثاني، مخزن التقنية"],
   a_purchased:["Purchase date","تاريخ الشراء"], a_warranty:["Warranty ends","نهاية الضمان"], a_notes:["Notes","ملاحظات"],
   no_assets:["No devices yet. Add the first one with + Add device.","لا توجد أجهزة بعد. أضف أول جهاز من «+ إضافة جهاز»."], device_tickets:["Tickets about this device","التذاكر الخاصة بهذا الجهاز"], no_device_tickets:["No tickets for this device yet.","لا توجد تذاكر لهذا الجهاز بعد."],
   related_device:["Related device (optional)","الجهاز المرتبط (اختياري)"], under_warranty:["Under warranty","تحت الضمان"], no_warranty:["No warranty","بدون ضمان"],
@@ -202,8 +205,8 @@ const S = {
   hh_err_ar:["The Arabic name must be written in Arabic letters.","يجب كتابة الاسم العربي بحروف عربية."],
   hh_received_need:["Type the holder's name first.","اكتب اسم المُسلَّم إليه أولًا."],
   hh_alloc_hint:["To hand over a handheld, edit it and type the new holder's name.","لتسليم جهاز محمول باليد، عدّله واكتب اسم المُستلم الجديد."],
-  as_names_lbl:["Filter by name or serial number","تصفية بالاسم أو الرقم التسلسلي"], as_names_ph:["Type a name or serial number, press Enter to add more…","اكتب اسمًا أو رقمًا تسلسليًا واضغط Enter لإضافة المزيد…"],
-  as_names_hint:["Shows devices held by any of these names, or with any of these serial numbers.","يعرض الأجهزة المُسلّمة لأي من هذه الأسماء أو التي تحمل أيًا من هذه الأرقام التسلسلية."], as_name_remove:["Remove {n}","إزالة {n}"],
+  as_names_lbl:["Filter by name, serial number or IMEI","تصفية بالاسم أو الرقم التسلسلي أو IMEI"], as_names_ph:["Type a name, serial number or IMEI, press Enter to add more…","اكتب اسمًا أو رقمًا تسلسليًا أو IMEI واضغط Enter لإضافة المزيد…"],
+  as_names_hint:["Shows devices held by any of these names, or with any of these serial numbers or IMEIs.","يعرض الأجهزة المُسلّمة لأي من هذه الأسماء أو التي تحمل أيًا من هذه الأرقام التسلسلية أو أرقام IMEI."], as_name_remove:["Remove {n}","إزالة {n}"],
   all_recs:["All recommendations","كل التوصيات"], rec_f_none:["Not decided yet","لم يُحدد بعد"], clear_filters:["Clear filters","مسح عوامل التصفية"],
   dev_history:["Device history","سجل الجهاز"], dev_history_none:["Nothing recorded yet.","لا يوجد شيء مسجل بعد."],
   hk_added:["Added","أُضيف"], hk_handover:["Handed over","تم التسليم"], hk_returned:["Returned to IT stock","أُعيد إلى مخزن التقنية"], hk_edited:["Edited","عُدّل"],
@@ -217,7 +220,7 @@ const S = {
   rep_open_dev:["Open device {id}","فتح الجهاز {id}"],
   mv_link:["Link to device","ربط بجهاز"], mv_link_title:["Link to a device","ربط بجهاز"], mv_link_hint:["Which device did these {n} × {i} go into / with? It's added to that device's history at the date it was taken out.","في أي جهاز صُرفت هذه الكمية ({n} × {i})؟ ستُضاف إلى سجل ذلك الجهاز بتاريخ صرفها."],
   mv_link_need:["Choose the device.","اختر الجهاز."], toast_linked:["Linked to the device","تم الربط بالجهاز"],
-  sd_dev_lbl:["Going into / with a device (optional)","إلى / مع جهاز (اختياري)"], sd_dev_ph:["Search model, serial number or holder…","ابحث بالطراز أو الرقم التسلسلي أو المُسلَّم إليه…"],
+  sd_dev_lbl:["Going into / with a device (optional)","إلى / مع جهاز (اختياري)"], sd_dev_ph:["Search model, serial number, IMEI or holder…","ابحث بالطراز أو الرقم التسلسلي أو IMEI أو المُسلَّم إليه…"],
   sd_dev_none:["No matching device.","لا يوجد جهاز مطابق."], sd_dev_clear:["Remove device","إزالة الجهاز"], sd_tk_lbl:["For ticket (optional)","للتذكرة (اختياري)"], sd_tk_none:["— No ticket —","— بدون تذكرة —"],
   mv_for_dev:["for {d}","للجهاز {d}"], mv_back_from:["returned from {d}","أُعيد من الجهاز {d}"],
   hk_part_out:["Part from stock","قطعة من المخزون"], hk_part_back:["Part returned to stock","قطعة أُعيدت إلى المخزون"], hf_part:["Item","الصنف"], hf_ticket:["ticket {id}","التذكرة {id}"],
@@ -338,6 +341,16 @@ const S = {
   esc_none_other_with:["This ticket is already with {name}, and there is no other IT manager or admin to escalate to.","هذه التذكرة بالفعل مع {name}، ولا يوجد مدير تقنية أو مسؤول آخر للتصعيد إليه."],
   no_match_filters:["Nothing matches these filters.","لا توجد نتائج مطابقة لهذه الفلاتر."],
   toast_device_saved:["Device saved","تم حفظ الجهاز"], toast_device_deleted:["Device deleted","تم حذف الجهاز"], confirm_delete_device:["Delete device {id}?","حذف الجهاز {id}؟"], none_dash:["— None —","— لا يوجد —"], history:["History ({n})","السجل ({n})"], system:["System","النظام"], close:["Close","إغلاق"], menu:["Menu","القائمة"],
+  nav_contacts:["Maintenance contacts","جهات الصيانة"], title_contacts:["Maintenance contacts","جهات الصيانة والإصلاح"],
+  mc_add:["+ Add contact","+ إضافة جهة"], mc_new:["New maintenance contact","جهة صيانة جديدة"], mc_edit:["Edit contact","تعديل الجهة"],
+  mc_name:["Name *","الاسم *"], mc_name_ph:["Person or company name","اسم الشخص أو الشركة"], mc_phone:["Phone number *","رقم الهاتف *"], mc_phone2:["Second number","رقم آخر"],
+  mc_location:["Location","الموقع"], mc_location_ph:["e.g. Shoubra, Cairo — next to …","مثال: شبرا، القاهرة — بجوار …"], mc_services:["What they repair","ما يصلحونه"],
+  mc_services_ph:["e.g. Laptops, printers, handhelds","مثال: لابتوب، طابعات، أجهزة محمولة"], mc_notes:["Notes","ملاحظات"],
+  mc_search:["Search name, number, location or service…","ابحث بالاسم أو الرقم أو الموقع أو الخدمة…"], mc_none:["No maintenance contacts yet. Add the repair people you deal with.","لا توجد جهات صيانة بعد. أضف جهات الإصلاح التي تتعامل معها."],
+  mc_no_match:["No contacts match your search.","لا توجد جهات مطابقة للبحث."], mc_count:["{n} contacts","{n} جهة"], mc_call:["Call {n}","اتصال بـ {n}"], mc_map:["Map","الخريطة"],
+  mc_need_sql:["This page needs schema.sql section 36 to be run in Supabase first.","تحتاج هذه الصفحة تشغيل القسم 36 من schema.sql في Supabase أولًا."],
+  mc_updated:["Updated by {p} · {d}","آخر تحديث: {p} · {d}"], mc_need_name:["Enter the contact's name.","أدخل اسم الجهة."], mc_need_phone:["Enter a phone number.","أدخل رقم الهاتف."],
+  mc_delete_q:["Delete the contact “{n}”?","حذف الجهة «{n}»؟"],
   nav_stock:["Stock","المخزون"], title_stock:["IT Stock Register","سجل مخزون تقنية المعلومات"], nav_pr:["Purchase Requests","طلبات الشراء"],
   st_items:["Items","الأصناف"], st_units:["Units in stock","إجمالي الوحدات"], st_low:["Low stock","مخزون منخفض"], st_out:["Out of stock","نفد المخزون"],
   search_stock:["Search item, model or notes…","ابحث بالصنف أو الطراز أو الملاحظات…"], all_categories:["All categories","كل الفئات"],
@@ -374,7 +387,13 @@ const S = {
   pr_cancel_reason:["Why is it cancelled? *","سبب الإلغاء *"], pr_cancelled_by:["Cancelled by","ألغاه"], pr_cancel_note:["Reason for cancelling","سبب الإلغاء"],
   pr_cancel_hint:["Cancelling keeps the request and its number; nothing is added to stock. The person who submitted it is emailed.","الإلغاء يحتفظ بالطلب ورقمه، ولا يُضاف شيء إلى المخزن. يصل بريد لمن قدّم الطلب."],
   toast_pr_cancelled:["Request cancelled","تم إلغاء الطلب"],
-  pr_receive_more:["Receive more","استلام المزيد"], rcv_title:["Receive items — {id}","استلام الأصناف — {id}"],
+  pr_receive_more:["Receive more","استلام المزيد"],
+  pr_tab_recv:["📥 To receive","📥 للاستلام"], pr_tab_mine:["🙋 My requests","🙋 طلباتي"],
+  pr_rule_recv:["📥 You can receive purchase requests. Open one under “To receive”, enter what arrived and what didn't — only what arrived is added to stock. You can also create your own requests.","📥 يمكنك استلام طلبات الشراء. افتح الطلب من «للاستلام» وأدخل ما وصل وما لم يصل — يُضاف للمخزون ما وصل فقط. ويمكنك أيضًا إنشاء طلباتك."],
+  pr_rule_create:["You can create purchase requests and follow them under “My requests”. Receiving the items into stock is done by: {names}.","يمكنك إنشاء طلبات الشراء ومتابعتها من «طلباتي». استلام الأصناف وإضافتها للمخزون يقوم به: {names}."],
+  pr_rule_nobody:["an admin","أحد مسؤولي النظام"], pr_wait_recv:["Waiting to be received by: {names}.","بانتظار الاستلام بواسطة: {names}."],
+  ue_recv:["Can receive purchase requests","يمكنه استلام طلبات الشراء"], ue_recv_hint:["Can receive ANY purchase request: record what arrived and what didn't; what arrived is added to stock. Admins can always receive.","يستطيع استلام أي طلب شراء: يسجّل ما وصل وما لم يصل، ويُضاف ما وصل للمخزون. مسؤولو النظام يستطيعون الاستلام دائمًا."],
+  ue_recv_it:["Only IT team members (technician, IT manager) can be allowed to receive.","يمكن منح صلاحية الاستلام لأعضاء فريق التقنية فقط (فني، مدير تقنية)."], u_recv_tag:["📥 Receives PRs","📥 يستلم الطلبات"], rcv_title:["Receive items — {id}","استلام الأصناف — {id}"],
   rcv_hint:["Enter how many of each item arrived now. Anything that hasn't arrived stays waiting on the request (“Partly received”) until you receive it.","أدخل عدد ما وصل الآن من كل صنف. ما لم يصل يبقى منتظرًا على الطلب («استلام جزئي») حتى تستلمه."],
   rcv_ordered:["Ordered","المطلوب"], rcv_before:["Received before","استُلم سابقًا"], rcv_now:["Arrived now","وصل الآن"], rcv_left:["{n} still to receive","المتبقي {n}"],
   rcv_sn:["Serial numbers (optional, one per line)","الأرقام التسلسلية (اختياري، رقم في كل سطر)"], rcv_all_in:["All received","تم استلامه كاملًا"],
@@ -839,7 +858,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const recOf=a=>hasSpecs(a.type)?(a.specs&&a.specs.recommendation)||"__none":"";
   const rows=assets.filter(a=>(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)
     &&(!fsec||(fsec==="__none"?!secOf(a):secOf(a)===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))
-    &&(!fr||recOf(a)===fr)&&(!terms.length||[...namesOf(a),a.serial].filter(Boolean).some(n=>terms.some(q=>n.toLowerCase().includes(q)))));
+    &&(!fr||recOf(a)===fr)&&(!terms.length||[...namesOf(a),a.serial,a.specs&&a.specs.imei1,a.specs&&a.specs.imei2].filter(Boolean).some(n=>terms.some(q=>n.toLowerCase().includes(q)))));
   const anyFilter=!!(ft||fd||fsec||fl||fr||terms.length);
   const clearAll=()=>{ setFt("");setFd("");setFsec("");setFl("");setFr("");setNames([]);setNq(""); };
   /* Each card is a button: it applies its filter (status or warranty); clicking the active card again shows everything. */
@@ -911,7 +930,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
 /* ═════════ Device history: one timeline per device ═════════ */
 const HF_LABEL={part:"hf_part",holder:"hf_holder",received:"a_received",type:"a_type",model:"a_model",serial:"a_serial",status:"status",location:"a_loc",purchased:"a_purchased",
   warranty:"h_warranty",emp_priority:"emp_prio",sector:"sector",notes:"a_notes","spec.cpu":"sp_cpu","spec.ram":"sp_ram","spec.storage":"sp_storage","spec.win11":"sp_win11",
-  "spec.lifetime":"sp_life","spec.recommendation":"sp_rec","spec.battery":"sp_battery","spec.androidNow":"sp_android_now","spec.androidUp":"sp_android_up"};
+  "spec.lifetime":"sp_life","spec.recommendation":"sp_rec","spec.battery":"sp_battery","spec.androidNow":"sp_android_now","spec.androidUp":"sp_android_up","spec.imei1":"sp_imei1","spec.imei2":"sp_imei2"};
 function histVal(f,v,type){
   if(f==="holder") return v?((AR()?(v.ar||v.en):(v.en||v.ar))||"—"):t("it_stock_short");
   if(f==="part") return v?[v.name+" × "+v.qty,(v.serials||[]).length?" (SN "+v.serials.join(", ")+")":"",v.ticket?" · "+t("hf_ticket",{id:v.ticket}):""].join(""):"—";
@@ -1014,7 +1033,10 @@ function AssetModal({a,role,tickets,onClose,onEdit,onDelete,onOpenTicket,onAlloc
     a.holder?row(t("sector"),e("span",{id:"asset-holder-sector"},a.holder.sector&&CFG.sectors[a.holder.sector]?L(CFG.sectors[a.holder.sector]):"—")):null,
     a.owner?row(t("emp_prio"),a.empPriority&&CFG.empPriorities[a.empPriority]?L(CFG.empPriorities[a.empPriority]):"—"):null,
     row(t("a_loc"),a.location?L(CFG.assetLocations[a.location]||{en:a.location}):"—"),
-    row(t("a_serial"),a.serial||"—"),row(t("a_purchased"),a.purchased||"—"),
+    row(t("a_serial"),a.serial||"—"),
+    specKind(a.type)==="handheld"?row(t("sp_imei1"),e("span",{id:"asset-imei1"},(a.specs&&a.specs.imei1)||"—")):null,
+    specKind(a.type)==="handheld"?row(t("sp_imei2"),e("span",{id:"asset-imei2"},(a.specs&&a.specs.imei2)||"—")):null,
+    row(t("a_purchased"),a.purchased||"—"),
     a.owner||a.holder?row(t("a_received"),a.received||"—"):null,
     row(t("h_warranty"),e("span",{style:{color:warrantyColor(a)}},warrantyText(a)+(exp?" ("+t("expired")+")":""))),
     a.notes?row(t("a_notes"),U(a.notes)):null,
@@ -1068,7 +1090,7 @@ function AllocateModal({a,assets,onClose,onDone}){
 }
 function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
   const [a,setA]=useState(()=>clone(a0)); const set=(k,v)=>setA(x=>({...x,[k]:v}));
-  const sp={cpu:"",ram:"",storage:"",win11:"",lifetime:"",recommendation:"",battery:"",androidNow:"",androidUp:"",...(a.specs||{})};
+  const sp={cpu:"",ram:"",storage:"",win11:"",lifetime:"",recommendation:"",battery:"",androidNow:"",androidUp:"",imei1:"",imei2:"",...(a.specs||{})};
   const kind=specKind(a.type), hh=kind==="handheld";
   const holder={en:"",ar:"",sector:"",...(a.holder||{})}, hasHolder=hh?!!(holder.en.trim()||holder.ar.trim()):!!a.owner;
   /* Typing a handheld holder's name works like picking a person: the device becomes "In use" if it was in stock. */
@@ -1076,7 +1098,7 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
     return {...x,holder:h,received:any?x.received:"",status:any&&x.status==="in_stock"?"in_use":x.status}; });
   const [lerr,setLerr]=useState("");
   const save=()=>{ const he=hh?holderNameError(holder):""; setLerr(he); if(he) return;
-    const keys=hh?["cpu","ram","storage","battery","androidNow","androidUp","lifetime","recommendation"]:["cpu","ram","storage","win11","lifetime","recommendation"];
+    const keys=hh?["cpu","ram","storage","battery","androidNow","androidUp","imei1","imei2","lifetime","recommendation"]:["cpu","ram","storage","win11","lifetime","recommendation"];
     onSave({...a,owner:hh?null:a.owner,empPriority:hh?"":a.empPriority,holder:hh&&hasHolder?{en:holder.en.trim(),ar:holder.ar.trim(),sector:holder.sector||""}:null,received:hasHolder?a.received:"",
       specs:kind?Object.fromEntries(keys.map(k=>[k,sp[k]])):null}); };
   const setSp=(k,v)=>setA(x=>({...x,specs:{...sp,...(x.specs||{}),[k]:v}}));
@@ -1090,6 +1112,8 @@ function AssetEditor({a0,isNew,onSave,onClose,busy,err}){
         setA(x=>isHandheld(v)?{...x,type:v,owner:null,empPriority:"",received:(x.holder&&(x.holder.en||x.holder.ar))?x.received:""}:{...x,type:v,holder:null,received:x.owner?x.received:""});},style:IS},Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k]))))),
       kind!=="pc"&&modelField,
       field("ae-serial",t("serial_opt"),e("input",{id:"ae-serial",dir:"ltr",value:a.serial||"",onChange:ev=>set("serial",ev.target.value),style:IS})),
+      hh&&field("ae-imei1",t("sp_imei1"),e("input",{id:"ae-imei1",dir:"ltr",inputMode:"numeric",autoComplete:"off",maxLength:20,value:sp.imei1,placeholder:t("sp_imei_ph"),onChange:ev=>setSp("imei1",ev.target.value),style:IS})),
+      hh&&field("ae-imei2",t("sp_imei2"),e("input",{id:"ae-imei2",dir:"ltr",inputMode:"numeric",autoComplete:"off",maxLength:20,value:sp.imei2,placeholder:t("sp_imei_ph"),onChange:ev=>setSp("imei2",ev.target.value),style:IS})),
       field("ae-status",t("status")+" *",e("select",{id:"ae-status",value:a.status,onChange:ev=>set("status",ev.target.value),style:IS},Object.keys(CFG.assetStatuses).map(k=>e("option",{key:k,value:k},L(CFG.assetStatuses[k].n))))),
       hh&&field("ae-hh-en",t("hh_name_en"),e("input",{id:"ae-hh-en",dir:"ltr",lang:"en",autoComplete:"off",value:holder.en,placeholder:t("hh_name_en_ph"),onChange:ev=>setHolder("en",ev.target.value),style:IS})),
       hh&&field("ae-hh-ar",t("hh_name_ar"),e("input",{id:"ae-hh-ar",dir:"rtl",lang:"ar",autoComplete:"off",value:holder.ar,placeholder:t("hh_name_ar_ph"),onChange:ev=>setHolder("ar",ev.target.value),style:IS})),
@@ -1253,8 +1277,13 @@ function UserEditor({u0,onSave,onClose,busy,err}){
       field("ue-mgr",t("manager"),e("select",{id:"ue-mgr",value:u.manager||"",onChange:ev=>set("manager",ev.target.value||null),style:IS},e("option",{value:""},t("none_opt")),CFG.people.filter(p=>p.id!==u.id&&p.active!==false).map(p=>e("option",{key:p.id,value:p.id},p.name)))),
       field("ue-role",t("it_role"),e("select",{id:"ue-role",disabled:self,value:u.role,onChange:ev=>set("role",ev.target.value),style:IS},ROLES.map(r=>e("option",{key:r,value:r},t("role_"+r))))),
       e("div",{style:{display:"flex",gap:10,alignItems:"center",paddingTop:18}},e(Switch,{on:u.active,disabled:self,label:t("active"),set:v=>set("active",v)}),t("active"))),
+    CFG.prReceivers&&e("div",{id:"ue-recv-box",style:{...card,background:"#151211",padding:"10px 14px",margin:"4px 0 12px"}},
+      u.role==="admin"?e("div",{style:{fontSize:"0.82rem",color:"#C9C6C4"}},"📥 "+t("ue_recv_hint"))
+      :isITRole(u.role)?[e("div",{key:"s",style:{display:"flex",gap:10,alignItems:"center"}},e(Switch,{on:!!u.canReceivePr,label:t("ue_recv"),set:v=>set("canReceivePr",v)}),e("span",{id:"ue-recv-lbl",style:{fontWeight:600,fontSize:"0.88rem"}},t("ue_recv"))),
+          e("div",{key:"h",style:{fontSize:"0.76rem",color:"#8A8583",marginTop:6}},t("ue_recv_hint"))]
+      :e("div",{style:{fontSize:"0.8rem",color:"#8A8583"}},t("ue_recv_it"))),
     e(ErrBox,{text:err}),
-    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"ue-save",disabled:busy,onClick:()=>onSave(u),style:BP},busy?t("saving"):t("save"))));
+    e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6}},e("button",{onClick:onClose,style:BS},t("cancel")),e("button",{id:"ue-save",disabled:busy,onClick:()=>onSave(CFG.prReceivers&&u.role!=="admin"?{...u,canReceivePr:isITRole(u.role)&&!!u.canReceivePr}:u),style:BP},busy?t("saving"):t("save"))));
 }
 function DeptEditor({d0,onSave,onClose,busy,err}){
   const [d,setD]=useState(()=>clone(d0));
@@ -1328,7 +1357,8 @@ function Admin({setCfg,toast,onKB,tab0,q0}){
         e(Switch,{on:c.active,label:t("shown"),disabled:busy,set:v=>call("admin-toggle-category",{id:c.id,active:v})}),
         editBtns(()=>setEd({kind:"cat",item:c}),()=>askDel(t("confirm_delete",{x:L(c.n)}),"admin-delete-category",{id:c.id}))]))}));
   } else if(tab==="users"){
-    const userRow=p=>({id:p.id,name:p.name,email:p.email||"",dept:p.dept||null,sector:p.sector||null,manager:p.manager||null,role:p.role,active:p.active!==false});
+    const userRow=p=>({id:p.id,name:p.name,email:p.email||"",dept:p.dept||null,sector:p.sector||null,manager:p.manager||null,role:p.role,active:p.active!==false,
+      ...(CFG.prReceivers&&p.role!=="admin"?{canReceivePr:!!p.recvPr}:{})});
     body=e(Section,{title:t("a_users"),right:e("button",{onClick:()=>{setErr("");setEd({kind:"user",item:{id:null,name:"",email:"",dept:null,sector:null,manager:null,role:"requester",active:true}});},style:BP},t("add_user"))},
       e("p",{style:{color:"#8A8583",fontSize:"0.84rem",marginBottom:12,maxWidth:"70ch"}},t("users_note")),
       (()=>{ /* Compact list: name + email together, and whether each person has signed in yet. */
@@ -1356,7 +1386,8 @@ function Admin({setCfg,toast,onKB,tab0,q0}){
               e("td",{style:{...cell,whiteSpace:"nowrap"}},p.sector&&CFG.sectors[p.sector]?L(CFG.sectors[p.sector]):"—"),
               e("td",{style:{...cell,whiteSpace:"nowrap"}},p.manager?pname(p.manager):"—"),
               e("td",{style:{...cell,whiteSpace:"nowrap"}},p.lastLogin?e("div",{title:fmtDate(p.lastLogin),style:{lineHeight:1.3}},e("div",{style:{color:"#34D399",fontWeight:600,fontSize:"0.8rem"}},"● "+t("u_signed_in")),e("div",{style:{fontSize:"0.7rem",color:"#8A8583"}},ago(p.lastLogin))):e("div",{style:{color:"#94A3B8",fontSize:"0.8rem"}},"○ "+t("u_never"))),
-              e("td",{style:cell},e("select",{"aria-label":t("it_role")+": "+p.name,disabled:busy||p.id===CFG.me.id,value:p.role,onChange:ev=>call("admin-save-user",{user:{...userRow(p),role:ev.target.value}}),style:{...IS,width:"auto",padding:"5px 8px",fontSize:"0.82rem"}},ROLES.map(r=>e("option",{key:r,value:r},t("role_"+r))))),
+              e("td",{style:cell},e("select",{"aria-label":t("it_role")+": "+p.name,disabled:busy||p.id===CFG.me.id,value:p.role,onChange:ev=>call("admin-save-user",{user:{...userRow(p),role:ev.target.value}}),style:{...IS,width:"auto",padding:"5px 8px",fontSize:"0.82rem"}},ROLES.map(r=>e("option",{key:r,value:r},t("role_"+r)))),
+                CFG.prReceivers&&p.recvPr&&e("div",{className:"u-recv",style:{fontSize:"0.7rem",color:"#34D399",marginTop:3,whiteSpace:"nowrap"}},t("u_recv_tag"))),
               e("td",{style:{...cell,textAlign:"end"}},editBtns(()=>setEd({kind:"user",item:userRow(p)})))))))),
           !list.length&&e("div",{style:{padding:24,textAlign:"center",color:"#6B6563"}},t("no_match_filters"))); })());
   } else if(tab==="prio"){
@@ -1447,6 +1478,54 @@ const stockCat = k => L((CFG.stockCategories||{})[k]) || k;
 function KTile({label,value,tone}){ return e("div",{style:{...card,padding:14}},e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},value),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},label)); }
 
 const SF=[["created","df_added",i=>i.created],["updated","df_changed",i=>i.updated]];
+/* ═════════ Maintenance contacts (IT team): the repair people we deal with ═════════ */
+function useEsc(fn,on){ useEffect(()=>{ if(!on) return; const k=ev=>{ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); fn(); } }; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true); },[on]); }
+function ContactsView({toast}){
+  const [data,setData]=useState(null), [q,setQ]=useState(""), [ed,setEd]=useState(null), [del,setDel]=useState(null), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  useEffect(()=>{ api("list-contacts").then(setData).catch(x=>setData({ready:true,contacts:[],error:x.message})); },[]);
+  useEsc(()=>setEd(null),!!ed&&!del); useEsc(()=>setDel(null),!!del);
+  if(!data) return e("div",{style:{color:"#8A8583"}},"…");
+  if(!data.ready) return e(Empty,{text:t("mc_need_sql")});
+  const list=data.contacts, ql=q.trim().toLowerCase();
+  const rows=ql?list.filter(c=>[c.name,c.phone,c.phone2,c.location,c.services,c.notes].join(" ").toLowerCase().includes(ql)):list;
+  const save=async()=>{ if(!ed.name.trim()){ setErr(t("mc_need_name")); return; } if(!ed.phone.trim()){ setErr(t("mc_need_phone")); return; }
+    setBusy(true); setErr(""); try{ setData(await api("save-contact",{contact:ed})); setEd(null); toast(t("saved")); }catch(x){ setErr(x.message); } finally{ setBusy(false); } };
+  const remove=async()=>{ setBusy(true); try{ setData(await api("delete-contact",{id:del.id})); setDel(null); setEd(null); toast(t("deleted")); }catch(x){ toast(x.message,"error"); } finally{ setBusy(false); } };
+  const tel=(n,name)=>n?e("a",{href:"tel:"+n.replace(/[^\d+]/g,""),className:"mc-tel","aria-label":t("mc_call",{n:name}),style:{color:"#F16A6F",textDecoration:"none",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}},e("bdi",{dir:"ltr"},"📞 "+n)):null;
+  const field=(id,label,k,ph,extra)=>e("div",{style:{minWidth:0}},e("label",{style:LS,htmlFor:id},label),
+    e(extra&&extra.area?"textarea":"input",{id,value:ed[k]||"",placeholder:ph||"",onChange:ev=>{const v=ev.target.value; setEd(x=>({...x,[k]:v})); setErr("");},
+      ...(extra&&extra.tel?{type:"tel",dir:"ltr",inputMode:"tel"}:{}),...(extra&&extra.area?{rows:3}:{}),style:{...IS,...(extra&&extra.area?{resize:"vertical"}:{})}}));
+  return e("div",null,
+    e("div",{style:{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap",alignItems:"center"}},
+      e("input",{id:"mc-search","aria-label":t("mc_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("mc_search"),style:{...IS,flex:"1 1 260px",maxWidth:420}}),
+      e("span",{style:{fontSize:"0.8rem",color:"#8A8583"}},t("mc_count",{n:list.length})),
+      e("button",{id:"mc-add",onClick:()=>{setErr("");setEd({name:"",phone:"",phone2:"",location:"",services:"",notes:""});},style:{...BP,marginInlineStart:"auto"}},t("mc_add"))),
+    data.error&&e(ErrBox,{text:data.error}),
+    !list.length?e(Empty,{text:t("mc_none")}):!rows.length?e(Empty,{text:t("mc_no_match")}):
+    e("div",{id:"mc-list",style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:12}},rows.map(c=>e("div",{key:c.id,className:"mc-card",style:{...card,padding:"14px 16px",display:"flex",flexDirection:"column",gap:6,minWidth:0}},
+      e("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}},
+        e("b",{className:"tf-ut",dir:"auto",style:{fontSize:"0.98rem",minWidth:0,overflowWrap:"anywhere"}},c.name),
+        e("button",{className:"mc-edit",onClick:()=>{setErr("");setEd({...c});},style:{...BSm,flexShrink:0}},t("edit"))),
+      e("div",{style:{display:"flex",gap:14,flexWrap:"wrap",fontSize:"0.88rem"}},tel(c.phone,c.name),tel(c.phone2,c.name)),
+      c.location&&e("div",{style:{fontSize:"0.84rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"📍 ",e("bdi",{dir:"auto"},c.location)," ",
+        e("a",{href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.location),target:"_blank",rel:"noopener noreferrer",style:{color:"#93C5FD",fontSize:"0.78rem"}},t("mc_map"))),
+      c.services&&e("div",{style:{fontSize:"0.82rem",color:"#C9C6C4",overflowWrap:"anywhere"}},"🛠️ ",e("bdi",{dir:"auto"},c.services)),
+      c.notes&&e("div",{className:"tf-ut",dir:"auto",style:{fontSize:"0.8rem",color:"#8A8583",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},c.notes),
+      e("div",{style:{fontSize:"0.72rem",color:"#6B6563",marginTop:"auto"}},t("mc_updated",{p:c.by?pname(c.by):"—",d:fmtDay(c.updated)}))))),
+    ed&&e(Modal,{title:ed.id?t("mc_edit"):t("mc_new"),onClose:()=>setEd(null),w:560},
+      e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14,marginBottom:14}},
+        e("div",{style:{gridColumn:"1 / -1"}},field("mc-name",t("mc_name"),"name",t("mc_name_ph"))),
+        field("mc-phone",t("mc_phone"),"phone","01xxxxxxxxx",{tel:true}),field("mc-phone2",t("mc_phone2"),"phone2","",{tel:true}),
+        e("div",{style:{gridColumn:"1 / -1"}},field("mc-location",t("mc_location"),"location",t("mc_location_ph"))),
+        e("div",{style:{gridColumn:"1 / -1"}},field("mc-services",t("mc_services"),"services",t("mc_services_ph"))),
+        e("div",{style:{gridColumn:"1 / -1"}},field("mc-notes",t("mc_notes"),"notes","",{area:true}))),
+      e(ErrBox,{text:err}),
+      e("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap"}},
+        ed.id&&e("button",{id:"mc-delete",onClick:()=>setDel(ed),style:{...BS,color:"#FCA5A5",marginInlineEnd:"auto"}},t("delete")),
+        e("button",{onClick:()=>setEd(null),style:BS},t("cancel")),
+        e("button",{id:"mc-save",disabled:busy,onClick:save,style:BP},busy?t("saving"):t("save")))),
+    del&&e(Confirm,{text:t("mc_delete_q",{n:del.name}),busy,onYes:remove,onClose:()=>setDel(null)}));
+}
 function StockView({items,onOpen,onAdd,onRestock}){
   const [q,setQ]=useState(""), [fc,setFc]=useState(""), [fs,setFs]=useState(""), [df,setDf]=useDateFilter(SF);
   const ql=q.toLowerCase();
@@ -1483,7 +1562,7 @@ function DevicePicker({assets,value,onChange,id}){
   const live=assets.filter(a=>a.status!=="retired"), cur=value&&assets.find(a=>a.id===value);
   const who=a=>a.owner?pname(a.owner):a.holder?holderName(a):"";
   const ql=q.trim().toLowerCase();
-  const hits=ql?live.filter(a=>[a.id,a.model,a.serial,who(a),a.holder&&a.holder.en,a.holder&&a.holder.ar].filter(Boolean).some(x=>x.toLowerCase().includes(ql))).slice(0,8):[];
+  const hits=ql?live.filter(a=>[a.id,a.model,a.serial,a.specs&&a.specs.imei1,a.specs&&a.specs.imei2,who(a),a.holder&&a.holder.en,a.holder&&a.holder.ar].filter(Boolean).some(x=>x.toLowerCase().includes(ql))).slice(0,8):[];
   if(cur) return e("div",{id,className:"dev-picked",style:{...IS,display:"flex",alignItems:"center",gap:8}},
     e("span",{style:{flex:1,minWidth:0,overflowWrap:"anywhere"}},e("bdi",null,cur.model),e("span",{style:{color:"#8A8583",fontSize:"0.8rem"}}," · ",e("bdi",null,cur.id),cur.serial?[" · SN ",e("bdi",{key:"s"},cur.serial)]:null,who(cur)?[" · ",e("bdi",{key:"w"},who(cur))]:null)),
     e("button",{"aria-label":t("sd_dev_clear"),onClick:()=>{onChange(null);setQ("");},style:{background:"none",border:"none",color:"#8A8583",cursor:"pointer",fontSize:"1rem"}},"✕"));
@@ -1596,21 +1675,27 @@ const prCanEdit = (p,me,role) => ["draft","rejected"].includes(p.status) && (p.c
 
 const PF=[["created","df_created",p=>p.created],["submitted","df_submitted",p=>p.submitted],["decided","df_decided",p=>p.decided],["received","df_received_pr",p=>p.received]];
 function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
+  useEffect(()=>{ loadLogo(); },[]);   // ready for Print / Download PDF
   const [tab,setTab]=useState("all"), [q,setQ]=useState(""), [fb,setFb]=useState(""), [df,setDf]=useDateFilter(PF);
   const keys=Object.keys(CFG.prStatuses||{});
   const ql=q.trim().toLowerCase();
-  const rows=prs.filter(p=>(tab==="all"||p.status===tab)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
+  const canRecv=!!CFG.me.canReceivePr, toRecv=p=>["approved","ordered","partial"].includes(p.status);
+  const inTab=p=>tab==="all"||(tab==="recv"?toRecv(p):tab==="mine"?p.createdBy===me:p.status===tab);
+  const receivers=CFG.people.filter(x=>x.recvPr&&x.active!==false).map(x=>x.name);
+  const rows=prs.filter(p=>inTab(p)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
   // Compact columns so the whole table (buttons included) fits next to the menu on a laptop or iPad (~720px).
   const cols="minmax(72px,.8fr) minmax(64px,1.4fr) minmax(46px,.4fr) minmax(76px,.9fr) minmax(108px,1fr) minmax(78px,.8fr) 168px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
   const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered","partial"].includes(p.status));
   return e("div",null,
+    CFG.prReceivers&&e("div",{id:"pr-rule",style:{...card,padding:"10px 14px",marginBottom:14,fontSize:"0.84rem",lineHeight:1.55,borderInlineStart:"3px solid "+(canRecv?"#34D399":"#38BDF8"),color:"#C9C6C4"}},
+      canRecv?t("pr_rule_recv"):t("pr_rule_create",{names:receivers.length?receivers.join(AR()?"، ":", "):t("pr_rule_nobody")})),
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:12,marginBottom:16}},
       e(KTile,{label:L(CFG.prStatuses.submitted.n),value:waiting.length,tone:waiting.length&&isLeadRole(role)?"#A78BFA":null}),
       e(KTile,{label:L(CFG.prStatuses.approved.n)+" / "+L(CFG.prStatuses.ordered.n),value:open.length}),
       e(KTile,{label:t("h_total")+" · "+L(CFG.prStatuses.submitted.n),value:money(waiting.reduce((s,p)=>s+p.total,0))})),
     e("div",{style:{display:"flex",gap:10,alignItems:"flex-start",flexWrap:"wrap"}},
-      e("div",{style:{flex:"1 1 400px",minWidth:0}},e(Tabs,{val:tab,set:setTab,tabs:[["all",t("pr_all"),prs.length],...keys.map(k=>[k,L(CFG.prStatuses[k].n),prs.filter(p=>p.status===k).length])]})),
+      e("div",{style:{flex:"1 1 400px",minWidth:0}},e(Tabs,{val:tab,set:setTab,tabs:[["all",t("pr_all"),prs.length],...(canRecv?[["recv",t("pr_tab_recv"),prs.filter(toRecv).length]]:[]),["mine",t("pr_tab_mine"),prs.filter(p=>p.createdBy===me).length],...keys.map(k=>[k,L(CFG.prStatuses[k].n),prs.filter(p=>p.status===k).length])]})),
       e("button",{id:"new-pr",onClick:onNew,style:BP},t("new_pr"))),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap",alignItems:"center"}},
       e("input",{id:"pr-search","aria-label":t("pr_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("pr_search"),style:{...IS,flex:"1 1 200px",maxWidth:300}}),
@@ -1654,14 +1739,15 @@ function prSheetHtml(p){
     +(p.received?fact(t("received_by"),p.receivedBy,p.received):"")
     +(p.status==="cancelled"?fact(t("pr_cancelled_by"),p.cancelledBy,p.cancelled,p.cancelNote):"")+`</div>`;
   return `<!DOCTYPE html><html dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${htmlEsc(p.id)}</title><style>
-    body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 18px}
+    body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111;margin:32px} h1{font-size:20px;margin:0} .sub{color:#555;margin:4px 0 0}
+    .hd{display:flex;align-items:center;gap:18px;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #7a1016} .logo{height:64px;width:auto;flex-shrink:0}
     table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #999;padding:6px 8px;text-align:start;vertical-align:top} th{background:#7a1016;color:#fff}
     .n{text-align:end;white-space:nowrap} .lnk{color:#0B57D0;text-decoration:underline;font-weight:600;white-space:nowrap} .host{font-size:11px;color:#666}
     tfoot td{font-weight:700;background:#f3e9e9}
     .banner{border:2px dashed #999;color:#555;font-weight:700;text-align:center;padding:8px;margin:14px 0 0} .banner.cx{border-color:#b91c1c;color:#b91c1c}
     .facts{margin-top:12px;font-size:13px;line-height:1.9} .sigs{display:flex;gap:40px;margin-top:36px} .sig{flex:1;line-height:2.2;font-size:13px} .note{margin-top:14px;font-size:13px}
     a{color:#111} html,body{background:#fff} body{margin:0;padding:40px;width:794px;box-sizing:border-box}</style></head><body>
-    <h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div>
+    <div class="hd"><img class="logo" src="${htmlEsc(logoSrc())}" alt="Dar El Salam"/><div><h1>${htmlEsc(t("pr_sheet_title"))} — ${htmlEsc(p.id)}</h1><div class="sub">Dar El Salam United · ${htmlEsc(L(CFG.prStatuses[p.status].n))}</div></div></div>
     <table><thead><tr><th>#</th><th>${htmlEsc(t("l_item"))}</th><th>${htmlEsc(t("l_link"))}</th><th>${htmlEsc(t("l_qty"))}</th><th>${htmlEsc(t("l_unit"))}</th><th>${htmlEsc(t("l_total"))}</th></tr></thead>
     <tbody>${lines}</tbody><tfoot><tr><td colspan="5">${htmlEsc(t("grand_total"))}</td><td class="n">${money(p.total)}</td></tr></tfoot></table>
     ${p.notes?`<div class="note"><b>${htmlEsc(t("pr_notes"))}:</b> ${htmlEsc(p.notes)}</div>`:""}
@@ -1671,6 +1757,10 @@ function prSheetHtml(p){
 }
 
 // "Print": the same sheet straight to the printer, nothing saved on the device.
+/* The logo for printed / PDF sheets, kept in memory as data so a new print window shows it at once. */
+let LOGO_DATA=null;
+const logoSrc=()=>LOGO_DATA||location.origin+"/brand/logo.png";
+const loadLogo=()=>LOGO_DATA?Promise.resolve():fetch("/brand/logo.png").then(r=>r.ok?r.blob():null).then(b=>b&&new Promise(ok=>{ const fr=new FileReader(); fr.onload=()=>{ LOGO_DATA=fr.result; ok(); }; fr.onerror=()=>ok(); fr.readAsDataURL(b); })).catch(()=>{});
 function printPR(p){ const w=window.open("","_blank"); if(!w) return;
   w.document.write(prSheetHtml(p).replace("</style>","@media print{body{width:auto;padding:0;margin:12mm}} @media screen{body{margin:0 auto}}</style>")
     .replace("</body>","<script>window.onload=function(){window.print();}<\/script></body>"));
@@ -1684,6 +1774,7 @@ function printPR(p){ const w=window.open("","_blank"); if(!w) return;
 const loadScript=src=>new Promise((ok,bad)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return ok();
   const sc=document.createElement("script"); sc.src=src; sc.dataset.src=src; sc.onload=()=>ok(); sc.onerror=()=>{ sc.remove(); bad(new Error("load "+src)); }; document.head.appendChild(sc); });
 async function pdfPR(p){
+  await loadLogo();
   await loadScript("/vendor/html2canvas.min.js"); await loadScript("/vendor/pdf-lib.min.js"); await loadScript("/vendor/fontkit.umd.min.js");
   if(!pdfPR.font) pdfPR.font=await fetch("/vendor/DejaVuSans.ttf").then(r=>{ if(!r.ok) throw new Error("font"); return r.arrayBuffer(); });
   const fr=document.createElement("iframe");
@@ -1771,6 +1862,8 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
     p.status==="submitted"&&lead&&selfSubmitted&&e("div",{style:{marginTop:12,fontSize:"0.82rem",color:"#F59E0B"}},t("pr_self_note")),
     ["approved","ordered"].includes(p.status)&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#8A8583"}},t("pr_receive_hint")),
     p.status==="partial"&&e("div",{style:{marginTop:12,fontSize:"0.8rem",color:"#F59E0B"}},t("pr_partial_hint")),
+    !CFG.me.canReceivePr&&["approved","ordered","partial"].includes(p.status)&&e("div",{id:"pr-wait-recv",style:{marginTop:8,fontSize:"0.8rem",color:"#38BDF8"}},
+      t("pr_wait_recv",{names:(CFG.people.filter(x=>x.recvPr&&x.active!==false).map(x=>x.name).join(AR()?"، ":", "))||t("pr_rule_nobody")})),
     short&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-short-why"},t("pr_short_reason")),e("textarea",{id:"pr-short-why",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}})),
     can&&e("div",{style:{marginTop:14}},e("label",{style:LS,htmlFor:"pr-can"},t("pr_cancel_reason")),e("textarea",{id:"pr-can",rows:2,value:note,onChange:ev=>setNote(ev.target.value),style:{...IS,resize:"vertical"}}),
       e("div",{style:{fontSize:"0.78rem",color:"#8A8583",marginTop:6}},t("pr_cancel_hint"))),
@@ -1799,7 +1892,7 @@ function PRModal({p,me,role,stock,onClose,onEdit,onDelete,onAct,onResubmit,onPdf
         ? [e("button",{key:"b",id:"pr-short-back",disabled:busy,onClick:()=>{setShort(false);setNote("");},style:BS},t("pr_short_back")),
            e("button",{key:"g",id:"pr-short-go",disabled:busy||!note.trim(),onClick:()=>act("close-pr-short",{note},"toast_pr_closed"),style:{...BP,background:"#92400E"}},t("pr_short_go"))]
         : e("button",{id:"pr-short",disabled:busy,onClick:()=>{setShort(true);setNote("");},style:{...BS,color:"#F59E0B"}},t("pr_short"))),
-      !can&&!short&&["approved","ordered","partial"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>CFG.prPartial?setRcv(true):act("receive-pr",null,"toast_pr_received"),style:BP},t(p.status==="partial"?"pr_receive_more":"pr_receive"))),
+      !can&&!short&&CFG.me.canReceivePr&&["approved","ordered","partial"].includes(p.status)&&e("button",{id:"pr-receive",disabled:busy,onClick:()=>CFG.prPartial?setRcv(true):act("receive-pr",null,"toast_pr_received"),style:BP},t(p.status==="partial"?"pr_receive_more":"pr_receive"))),
     rcv&&e(ReceivePRModal,{p,onClose:()=>setRcv(false),onSave:async lines=>{ await onAct("receive-pr",{id:p.id,lines},r=>((r.prs||[]).find(x=>x.id===p.id)||{}).status==="partial"?"toast_pr_partial":"toast_pr_received"); setRcv(false); }}));
 }
 
@@ -1954,13 +2047,18 @@ function WeeklyReport({toast,onGo}){
 /* ═════════ App shell ═════════ */
 const NAV = {
   requester:[["home","🏠","nav_home"],["mine","📨","nav_mine"],["kb","📘","nav_kb"]],
-  agent:[["queue","📥","nav_queue"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"]],
-  manager:[["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["rules","🔀","nav_rules"]],
-  admin:[["admin","🛡️","nav_admin"],["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["report","📈","nav_report"],["rules","🔀","nav_rules"]],
+  agent:[["queue","📥","nav_queue"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["contacts","🛠️","nav_contacts"],["mine","📨","nav_mine"],["kb","📘","nav_kb"]],
+  manager:[["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["contacts","🛠️","nav_contacts"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["rules","🔀","nav_rules"]],
+  admin:[["admin","🛡️","nav_admin"],["dash","📊","nav_dash"],["queue","📥","nav_queue"],["approvals","✅","nav_approvals"],["assets","💻","nav_assets"],["stock","📦","nav_stock"],["purchases","🧾","nav_pr"],["contacts","🛠️","nav_contacts"],["mine","📨","nav_mine"],["kb","📘","nav_kb"],["report","📈","nav_report"],["rules","🔀","nav_rules"]],
 };
-const TITLE = {home:"title_home",mine:"nav_mine",kb:"nav_kb",queue:"nav_queue",dash:"title_dash",approvals:"nav_approvals",rules:"nav_rules",admin:"nav_admin",assets:"title_assets",report:"title_report",stock:"title_stock",purchases:"nav_pr"};
+const TITLE = {home:"title_home",mine:"nav_mine",kb:"nav_kb",queue:"nav_queue",dash:"title_dash",approvals:"nav_approvals",rules:"nav_rules",admin:"nav_admin",assets:"title_assets",report:"title_report",stock:"title_stock",purchases:"nav_pr",contacts:"title_contacts"};
 
-function Center({children}){ return e("div",{style:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:24}},e("div",{style:{...card,padding:32,maxWidth:460,textAlign:"center"}},e("div",{style:{fontSize:"1.4rem",fontWeight:800,marginBottom:14}},e("span",{style:{color:"#E11A22"}},"◆")," IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),children)); }
+/* Company logo on a white tile (it's drawn for a light background). */
+function BrandLogo({h,id}){ return e("div",{id,style:{background:"#fff",borderRadius:10,padding:"6px 10px",display:"inline-flex",alignItems:"center",justifyContent:"center",lineHeight:0}},
+  e("img",{src:"/brand/logo.png",alt:"Dar El Salam United",height:h,style:{height:h,width:"auto",display:"block"}})); }
+function Center({children}){ return e("div",{style:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:24}},e("div",{style:{...card,padding:32,maxWidth:460,textAlign:"center"}},
+  e("div",{style:{marginBottom:16}},e(BrandLogo,{h:96,id:"login-logo"})),
+  e("div",{style:{fontSize:"1.4rem",fontWeight:800,marginBottom:14}},"IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),children)); }
 
 function App(){
   const [phase,setPhase]=useState("loading"); /* loading | login | setup | error | ready */
@@ -2042,7 +2140,7 @@ function App(){
     catch(x){ setAErr(x.message); } finally{ setABusy(false); } };
 
   const sidebar=e("nav",{className:"sidebar"+(nav?" open":""),style:{width:256,background:"#1A1717",borderInlineEnd:"1px solid #332C2B",display:"flex",flexDirection:"column",flexShrink:0,height:"100vh",position:"sticky",top:0}},
-    e("div",{style:{padding:"20px 18px 14px",borderBottom:"1px solid #332C2B"}},e("div",{style:{fontSize:"1.25rem",fontWeight:800}},e("span",{style:{color:"#E11A22"}},"◆")," IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},t("app_sub"))),
+    e("div",{style:{padding:"16px 18px 14px",borderBottom:"1px solid #332C2B"}},e("div",{style:{marginBottom:10}},e(BrandLogo,{h:44,id:"side-logo"})),e("div",{style:{fontSize:"1.25rem",fontWeight:800}},"IT ",e("span",{style:{color:"#F16A6F"}},"Help Desk")),e("div",{style:{fontSize:"0.72rem",color:"#8A8583",marginTop:2}},t("app_sub"))),
     e("div",{style:{padding:"12px 10px",flex:1,overflowY:"auto"}},
       e("button",{id:"new-ticket",onClick:()=>setNewT({cat:null}),style:{...BP,width:"100%",marginBottom:14}},t("new_ticket_btn")),
       navItems.map(([k,ic,l])=>e("button",{key:k,id:"nav-"+k,onClick:()=>go(k),"aria-current":cur===k?"page":undefined,style:{display:"flex",alignItems:"center",gap:10,width:"100%",padding:"10px 12px",borderRadius:8,border:"none",background:cur===k?"#E11A2222":"transparent",color:cur===k?"#F16A6F":"#C9C6C4",fontWeight:cur===k?700:500,marginBottom:2,textAlign:"start"}},e("span",null,ic),e("span",{style:{flex:1}},t(l)),
@@ -2072,6 +2170,7 @@ function App(){
       setPrEd({item:{id:null,notes:t("restock_note"),lines:list.map(i=>({name:i.name+(i.model?" — "+i.model:""),link:"",qty:i.min!=null?Math.max(1,i.min*2-i.quantity):1,price:"",stock:i.id}))}}); },onAdd:()=>{setAErr("");setStockEd({isNew:true,item:{id:null,name:"",category:"hardware",model:"",serials:"",quantity:0,min:"",notes:""}});}});
   else if(cur==="purchases") body=e(PRView,{prs,me,role,onOpen:setPrSel,onResubmit:resubmitPR,onPdf:downloadPdf,onNew:()=>{setAErr("");setPrEd({item:{id:null,notes:"",lines:[]}});}});
   else if(cur==="report") body=e(WeeklyReport,{toast,onGo:repGo});
+  else if(cur==="contacts") body=e(ContactsView,{toast});
   else if(cur==="admin") body=e(Admin,{key:adminAt?adminAt.n:0,tab0:adminAt&&adminAt.tab,q0:adminAt&&adminAt.q,setCfg,toast,onKB:setKb});
 
   return e("div",{"data-lang":lang,style:{display:"flex",minHeight:"100vh"}},

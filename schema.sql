@@ -549,3 +549,27 @@ alter table purchase_requests      add column if not exists short_note text;   -
 -- requests received before this section existed: everything on them arrived
 update purchase_request_lines l set received_qty = l.quantity
   from purchase_requests p where p.id = l.pr_id and p.status = 'received' and l.received_qty = 0;
+
+-- ════════════════════════════════════════════════════════════
+-- 36. Maintenance contacts + who may receive purchase requests (upgrade-safe).
+--     • maintenance_contacts: the repair / maintenance people IT deals with (name, numbers, location).
+--       Every IT team member can see, add, edit and delete them.
+--     • users.can_receive_pr: people (IT team only) an admin allows to receive ANY purchase request —
+--       state what arrived and what didn't; what arrived is added to stock. Admins can always receive.
+--       Until this is run, every IT team member can receive (as before) and the contacts page asks for this section.
+-- ════════════════════════════════════════════════════════════
+create table if not exists maintenance_contacts (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  phone      text not null,
+  phone2     text,
+  location   text,
+  services   text,             -- what they repair / service
+  notes      text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_by uuid references users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table maintenance_contacts enable row level security;
+alter table users add column if not exists can_receive_pr boolean not null default false;
