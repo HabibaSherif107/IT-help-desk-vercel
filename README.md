@@ -176,7 +176,7 @@ Every email is in Arabic and English and is recorded in a log (`email_log`). IT 
 | `api/_session.js` | Sessions: random 64-hex token in the HttpOnly `ithd_session` cookie, 7 days from sign-in (everyone signs in once a week) |
 | `api/_email.js` | SMTP sending via nodemailer, HTML-escaped bilingual template, writes `email_log` |
 | `api/_db.js` | Supabase client using the service key, server-side only |
-| `brand/` | Company logo: `logo-dark.png` (transparent with a white outline, the same file as Taskflow) in the sidebar and on the sign-in page, which matches Taskflow's; `logo.png` (white background) on Print / PDF sheets; and icons made from the DE mark (`favicon-32/64.png` browser tab, `apple-touch-icon.png` iPad / iPhone home screen, `icon-512.png`). Replace a file with the same name to change it. |
+| `brand/` | Company logo: `logo-dark.png` (transparent with a white outline, the same file as Taskflow) in the sidebar and on the sign-in page, which matches Taskflow's; `logo.png` (white background) on Print / PDF sheets; and icons made from the DE mark (`logo-dark.png` is also the browser tab icon (same as Taskflow); `apple-touch-icon.png` iPad / iPhone home screen, `icon-512.png`). Replace a file with the same name to change it. |
 | `schema.sql` | All tables. RLS is on with no policies, so only the server (service key) can read or write. |
 | `tests/run.js` | End-to-end tests (see below) |
 
