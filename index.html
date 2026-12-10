@@ -209,7 +209,8 @@ const S = {
   hh_alloc_hint:["To hand over a handheld, edit it and type the new holder's name.","لتسليم جهاز محمول باليد، عدّله واكتب اسم المُستلم الجديد."],
   as_names_lbl:["Filter by name, serial number or IMEI","تصفية بالاسم أو الرقم التسلسلي أو IMEI"], as_names_ph:["Type a name, serial number or IMEI, press Enter to add more…","اكتب اسمًا أو رقمًا تسلسليًا أو IMEI واضغط Enter لإضافة المزيد…"],
   as_names_hint:["Shows devices held by any of these names, or with any of these serial numbers or IMEIs.","يعرض الأجهزة المُسلّمة لأي من هذه الأسماء أو التي تحمل أيًا من هذه الأرقام التسلسلية أو أرقام IMEI."], as_name_remove:["Remove {n}","إزالة {n}"],
-  all_recs:["All recommendations","كل التوصيات"], rec_f_none:["Not decided yet","لم يُحدد بعد"], clear_filters:["Clear filters","مسح عوامل التصفية"],
+  all_recs:["All recommendations","كل التوصيات"], rec_f_none:["Not decided yet","لم يُحدد بعد"], clear_filters:["Clear filters","مسح عوامل التصفية"], all_models:["All models","كل الطرازات"], no_model:["No model entered","بدون طراز"],
+  card_hint:["Click to show only these; click again to show all. The numbers follow the filters below.","اضغط لعرض هذه فقط، واضغط مرة أخرى لعرض الكل. الأرقام تتبع عوامل التصفية بالأسفل."], dash_card_hint:["Click to open these tickets in the queue.","اضغط لفتح هذه التذاكر في قائمة التذاكر."],
   dev_history:["Device history","سجل الجهاز"], dev_history_none:["Nothing recorded yet.","لا يوجد شيء مسجل بعد."],
   hk_added:["Added","أُضيف"], hk_handover:["Handed over","تم التسليم"], hk_returned:["Returned to IT stock","أُعيد إلى مخزن التقنية"], hk_edited:["Edited","عُدّل"],
   hk_retired:["Retired","أُخرج من الخدمة"], hk_deleted:["Deleted","حُذف"], hk_legacy:["Change (from the old log)","تغيير (من السجل القديم)"],
@@ -237,7 +238,6 @@ const S = {
   del_list_none:["No deleted devices.","لا توجد أجهزة محذوفة."], del_by_on:["Deleted by {p} · {d}","حذفه {p} · {d}"], del_reason:["Reason","السبب"],
   del_list_hint:["Deleted devices can't be restored; open one to see its full history.","لا يمكن استرجاع الأجهزة المحذوفة؛ افتح أيًا منها لرؤية سجله الكامل."],
   del_dev_window:["Deleted device {id}","جهاز محذوف {id}"],
-  kpi_filter_hint:["Click to show only these devices; click again to show all.","اضغط لعرض هذه الأجهزة فقط، واضغط مرة أخرى لعرض الكل."],
   sp_rec_hh_keep:["Keep","الإبقاء عليه"], sp_rec_hh_replace_1y:["Replace within a year","الاستبدال خلال سنة"], sp_rec_hh_retire:["Retire","إخراجه من الخدمة"],
   sp_rec:["Recommendation","التوصية"], sp_rec_none:["— Not decided yet —","— لم يُحدد بعد —"],
   sp_rec_keep:["Keep and upgrade SSD/RAM if needed","الإبقاء عليه وترقية SSD/الذاكرة عند الحاجة"], sp_rec_replace_1y:["Replace within 1 year","الاستبدال خلال سنة"], sp_rec_retire:["Retire immediately","إخراجه من الخدمة فورًا"],
@@ -626,17 +626,20 @@ function MyRequests({me,tickets,onOpen}){
 }
 
 /* ═════════ IT: Queue ═════════ */
-function Queue({me,role,tickets,onOpen,selId}){
-  const [tab,setTab]=useState(role==="agent"?"mine":"all");
+/* Extra queue tabs opened from a Dashboard card (shown only while chosen). */
+const DASH_TABS={pending:"k_pending",waituser:"k_waiting",done7:"k_resolved7"};
+function Queue({me,role,tickets,onOpen,selId,tab0}){
+  const [tab,setTab]=useState(tab0||(role==="agent"?"mine":"all"));
   const [q,setQ]=useState(""), [fc,setFc]=useState(""), [fp,setFp]=useState(""), [fa,setFa]=useState(""), [df,setDf]=useDateFilter(DF.ticket);
   const lead=isLeadRole(role), team=CFG.myTeam||[];
   const sets={mine:tickets.filter(x=>x.assignee===me&&isOpen(x)),team:tickets.filter(x=>x.assignee&&team.includes(x.assignee)&&isOpen(x)),unassigned:tickets.filter(x=>!x.assignee&&isOpen(x)),all:tickets.filter(isOpen),
-    urgent:tickets.filter(x=>isOpen(x)&&urgentPrios().includes(x.priority)),escalated:tickets.filter(x=>isOpen(x)&&x.escalated),waiting:tickets.filter(x=>x.status==="Waiting on User"||x.status==="Pending Approval"),done:tickets.filter(x=>!isOpen(x))};
+    urgent:tickets.filter(x=>isOpen(x)&&urgentPrios().includes(x.priority)),escalated:tickets.filter(x=>isOpen(x)&&x.escalated),waiting:tickets.filter(x=>x.status==="Waiting on User"||x.status==="Pending Approval"),done:tickets.filter(x=>!isOpen(x)),
+    pending:tickets.filter(x=>x.status==="Pending Approval"),waituser:tickets.filter(x=>x.status==="Waiting on User"),done7:tickets.filter(x=>x.resolved&&x.resolved>=Date.now()-7*DAY)};
   const rank=new Proxy({}, {get:(_,p)=>prioRank(p)});
   const rows=sets[tab].filter(x=>dateOk(df,x,DF.ticket)&&(!fa||(fa==="__none"?!x.assignee:x.assignee===fa))&&(!fc||x.cat===fc)&&(!fp||x.priority===fp)&&(!q||(x.id+" "+x.title+" "+pname(x.req)).toLowerCase().includes(q.toLowerCase()))).sort(newestFirst);
   const cols="76px minmax(150px,1fr) 120px 110px 125px 70px 125px";
   return e("div",null,
-    e(Tabs,{val:tab,set:setTab,tabs:[["mine",t("q_mine"),sets.mine.length],...(role==="manager"||team.length?[["team",t("q_team"),sets.team.length]]:[]),["unassigned",t("q_unassigned"),sets.unassigned.length],["all",t("q_all"),sets.all.length],["urgent",t("q_urgent",{p:urgentPrios().join("–")}),sets.urgent.length],["escalated",t("q_escalated"),sets.escalated.length],["waiting",t("q_waiting"),sets.waiting.length],["done",t("q_done")]]}),
+    e(Tabs,{val:tab,set:setTab,tabs:[["mine",t("q_mine"),sets.mine.length],...(role==="manager"||team.length?[["team",t("q_team"),sets.team.length]]:[]),["unassigned",t("q_unassigned"),sets.unassigned.length],["all",t("q_all"),sets.all.length],["urgent",t("q_urgent",{p:urgentPrios().join("–")}),sets.urgent.length],["escalated",t("q_escalated"),sets.escalated.length],["waiting",t("q_waiting"),sets.waiting.length],["done",t("q_done")],...(DASH_TABS[tab]?[[tab,t(DASH_TABS[tab]),sets[tab].length]]:[])]}),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
       e("input",{id:"q-search","aria-label":t("q_search"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("q_search"),style:{...IS,flex:"1 1 220px",maxWidth:340}}),
       e("select",{"aria-label":t("all_cats"),value:fc,onChange:ev=>setFc(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_cats")),CFG.cats.map(c=>e("option",{key:c.id,value:c.id},c.icon+" "+L(c.n)))),
@@ -849,13 +852,14 @@ const warrantyColor = a => !a.hasWarranty||!a.warranty ? "#6B6563" : a.warranty<
 function Assets({assets,tickets,onOpenAsset,onAdd}){
   /* Filters: type, names (several at once), department, sector, location, recommendation. The cards set the status. */
   const [ft,setFt]=useState(""), [fs,setFs]=useState(""), [fl,setFl]=useState(""), [fd,setFd]=useState(""), [fsec,setFsec]=useState(""), [fr,setFr]=useState("");
-  const [names,setNames]=useState([]), [nq,setNq]=useState("");
+  const [names,setNames]=useState([]), [nq,setNq]=useState(""), [fm,setFm]=useState("");
   /* Deleted devices (kept in the device history): listed by the "Deleted" card; each opens its history. */
   const [deleted,setDeleted]=useState([]), [delSel,setDelSel]=useState(null);
   useEffect(()=>{ api("list-deleted-assets").then(setDeleted).catch(()=>setDeleted([])); },[assets.length]);
-  /* Clicking a card at the top filters the list: "live" = devices in service, "warranty" = warranty ends soon / expired. */
+  /* Clicking a card at the top filters the list: "live" = devices in service, "warranty" = warranty ends soon / expired.
+     The numbers on the cards follow the filters below them (type, model, department, names…). */
   const [kpi,setKpi]=useState("");
-  const today=todayStr(), soon=soonStr(), live=assets.filter(a=>a.status!=="retired");
+  const today=todayStr(), soon=soonStr();
   const warnSoon=a=>a.status!=="retired"&&a.hasWarranty&&a.warranty&&a.warranty<soon;
   /* Everyone who holds a device, by name (English and Arabic), for the name suggestions and the name filter. */
   const namesOf=a=>a.owner?[pname(a.owner)]:a.holder?[a.holder.en,a.holder.ar]:[];
@@ -863,29 +867,40 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
   const terms=[...names,nq].map(x=>x.trim().toLowerCase()).filter(Boolean);
   const addName=v=>{ const x=v.trim().replace(/,$/,"").trim(); if(x&&!names.some(n=>n.toLowerCase()===x.toLowerCase())) setNames([...names,x]); setNq(""); };
   const recOf=a=>hasSpecs(a.type)?(a.specs&&a.specs.recommendation)||"__none":"";
-  const rows=assets.filter(a=>(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!ft||a.type===ft)&&(!fs||a.status===fs)&&(!fl||a.location===fl)
+  /* Model filter: devices are grouped by model name (spaces and capital letters ignored), so "Latitude 5420" and "latitude  5420" count together. */
+  const modelKey=a=>(a.model||"").trim().replace(/\s+/g," ").toLowerCase()||"__none";
+  /* The filters below the cards (everything except the card's own status / warranty choice). The card numbers follow these. */
+  const match=(a,skipModel)=>(!ft||a.type===ft)&&(!fl||a.location===fl)&&(skipModel||!fm||modelKey(a)===fm)
     &&(!fsec||(fsec==="__none"?!secOf(a):secOf(a)===fsec))&&(!fd||(fd==="__none"?!(a.owner&&(person(a.owner)||{}).dept):a.owner&&(person(a.owner)||{}).dept===fd))
-    &&(!fr||recOf(a)===fr)&&(!terms.length||[...namesOf(a),a.serial,a.specs&&a.specs.imei1,a.specs&&a.specs.imei2].filter(Boolean).some(n=>terms.some(q=>n.toLowerCase().includes(q)))));
-  const anyFilter=!!(ft||fd||fsec||fl||fr||terms.length);
-  const clearAll=()=>{ setFt("");setFd("");setFsec("");setFl("");setFr("");setNames([]);setNq(""); };
+    &&(!fr||recOf(a)===fr)&&(!terms.length||[...namesOf(a),a.serial,a.model,a.specs&&a.specs.imei1,a.specs&&a.specs.imei2].filter(Boolean).some(n=>terms.some(q=>n.toLowerCase().includes(q))));
+  const cardOk=a=>(kpi!=="live"||a.status!=="retired")&&(kpi!=="warranty"||warnSoon(a))&&(!fs||a.status===fs);
+  const base=assets.filter(a=>match(a)), rows=base.filter(cardOk);
+  /* Model list with how many devices of each model match the other filters and the chosen card. */
+  const models=(()=>{ const m=new Map(); assets.filter(a=>match(a,true)&&cardOk(a)).forEach(a=>{ const k=modelKey(a); const x=m.get(k)||{k,label:k==="__none"?t("no_model"):(a.model||"").trim().replace(/\s+/g," "),n:0}; x.n++; m.set(k,x); });
+    return [...m.values()].sort((x,y)=>x.k==="__none"?1:y.k==="__none"?-1:x.label.localeCompare(y.label)); })();
+  const anyFilter=!!(ft||fd||fsec||fl||fr||fm||terms.length);
+  const clearAll=()=>{ setFt("");setFd("");setFsec("");setFl("");setFr("");setFm("");setNames([]);setNq(""); };
   /* Each card is a button: it applies its filter (status or warranty); clicking the active card again shows everything. */
   const pick=(k,status)=>{ const on=kpi===k; setKpi(on?"":k); setFs(on?"":(status||"")); };
   const tile=(k,status,l,v,tone)=>{ const on=kpi===k;
-    return e("button",{key:k,id:"kpi-"+k,className:"hov","aria-pressed":on,title:t("kpi_filter_hint"),onClick:()=>pick(k,status),
+    return e("button",{key:k,id:"kpi-"+k,className:"hov","aria-pressed":on,title:t("card_hint"),onClick:()=>pick(k,status),
       style:{...card,padding:14,textAlign:"start",color:"inherit",cursor:"pointer",width:"100%",outline:on?"2px solid #E11A22":"none",outlineOffset:-2}},
       e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},v),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},l)); };
   /* Every column can shrink and wrap, so long values never run into the next column. */
   const cols="minmax(180px,2fr) minmax(130px,1.3fr) minmax(110px,1fr) minmax(110px,1fr) minmax(70px,.6fr)";
-  const warnN=live.filter(warnSoon).length;
+  const bLive=base.filter(a=>a.status!=="retired"), warnN=bLive.filter(warnSoon).length;
+  const delRows=deleted.filter(d=>!terms.length||[d.id,d.label,d.reason].some(n=>terms.some(q=>(n||"").toLowerCase().includes(q))));
   const cell={minWidth:0,overflowWrap:"anywhere"};
   return e("div",null,
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12,marginBottom:16}},
-      tile("live","",t("total_devices"),live.length),tile("in_use","in_use",t("in_use_kpi"),live.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),live.filter(a=>a.status==="in_stock").length),
-      tile("repair","repair",t("repair_kpi"),live.filter(a=>a.status==="repair").length,live.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null),
-      tile("retired","retired",t("retired_kpi"),assets.filter(a=>a.status==="retired").length,"#94A3B8"),
-      tile("deleted","__deleted",t("deleted_kpi"),deleted.length,"#EF4444")),
+      tile("live","",t("total_devices"),bLive.length),tile("in_use","in_use",t("in_use_kpi"),bLive.filter(a=>a.status==="in_use").length),tile("in_stock","in_stock",t("in_stock_kpi"),bLive.filter(a=>a.status==="in_stock").length),
+      tile("repair","repair",t("repair_kpi"),bLive.filter(a=>a.status==="repair").length,bLive.some(a=>a.status==="repair")?"#F59E0B":null),tile("warranty","",t("warranty_kpi"),warnN,warnN?"#F59E0B":null),
+      tile("retired","retired",t("retired_kpi"),base.filter(a=>a.status==="retired").length,"#94A3B8"),
+      tile("deleted","__deleted",t("deleted_kpi"),delRows.length,"#EF4444")),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
-      e("select",{id:"as-type","aria-label":t("all_types"),value:ft,onChange:ev=>setFt(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
+      e("select",{id:"as-type","aria-label":t("all_types"),value:ft,onChange:ev=>{ setFt(ev.target.value); setFm(""); },style:{...IS,width:"auto"}},e("option",{value:""},t("all_types")),Object.keys(CFG.assetTypes).map(k=>e("option",{key:k,value:k},L(CFG.assetTypes[k])))),
+      e("select",{id:"as-model","aria-label":t("all_models"),value:fm,onChange:ev=>setFm(ev.target.value),style:{...IS,width:"auto",maxWidth:260}},e("option",{value:""},t("all_models")),
+        models.map(m=>e("option",{key:m.k,value:m.k},m.label+" ("+m.n+")")),fm&&!models.some(m=>m.k===fm)&&e("option",{value:fm},fm+" (0)")),
       e("select",{id:"as-dept","aria-label":t("all_depts"),value:fd,onChange:ev=>setFd(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_depts")),Object.keys(CFG.depts).map(k=>e("option",{key:k,value:k},deptName(k))),e("option",{value:"__none"},t("no_dept_holder"))),
       e("select",{id:"as-sector","aria-label":t("all_sectors"),value:fsec,onChange:ev=>setFsec(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_sectors")),Object.keys(CFG.sectors||{}).map(k=>e("option",{key:k,value:k},L(CFG.sectors[k]))),e("option",{value:"__none"},t("no_sector_holder"))),
       e("select",{id:"as-loc","aria-label":t("all_locations"),value:fl,onChange:ev=>setFl(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_locations")),Object.keys(CFG.assetLocations||{}).map(k=>e("option",{key:k,value:k},L(CFG.assetLocations[k])))),
@@ -904,7 +919,7 @@ function Assets({assets,tickets,onOpenAsset,onAdd}){
           style:{flex:"1 1 180px",minWidth:120,background:"none",border:"none",outline:"none",color:"inherit",fontSize:"0.9rem",padding:"4px 2px"}}),
         e("datalist",{id:"as-names-list"},known.map(n=>e("option",{key:n,value:n})))),
       e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginTop:4}},t("as_names_hint"))),
-    kpi==="deleted"?(()=>{ const dl=deleted.filter(d=>!terms.length||[d.id,d.label,d.reason].some(n=>terms.some(q=>(n||"").toLowerCase().includes(q))));
+    kpi==="deleted"?(()=>{ const dl=delRows;
       return e("div",{id:"deleted-list"},
         e("p",{style:{fontSize:"0.8rem",color:"#8A8583",marginBottom:8}},t("del_list_hint")),
         !dl.length?e(Empty,{text:t("del_list_none")}):dl.map((d,i)=>e("button",{key:d.id,className:"hov del-row",onClick:()=>setDelSel(d),
@@ -1186,24 +1201,25 @@ function HBars({data}){ const [hov,setHov]=useState(null); const max=Math.max(1,
     e("div",{style:{height:12,background:"#231F1E",borderRadius:4,position:"relative"}},e("div",{style:{width:(d.v/max*100)+"%",height:"100%",background:hov===i?"#EDEBEA":"#A8A29E",borderStartEndRadius:4,borderEndEndRadius:4}}),
       hov===i&&e("div",{style:{position:"absolute",insetInlineStart:Math.min(d.v/max*100,65)+"%",top:-32,background:"#2A2524",border:"1px solid #3A3231",borderRadius:6,padding:"4px 8px",fontSize:"0.72rem",whiteSpace:"nowrap",zIndex:3}},d.k+": "+d.v+" "+t("tickets_u"))),
     e("span",{style:{fontSize:"0.8rem",textAlign:"end",fontWeight:600,fontVariantNumeric:"tabular-nums"}},d.v)))); }
-function Dashboard({tickets}){
+function Dashboard({tickets,onQueue}){
   const open=tickets.filter(isOpen), done=tickets.filter(x=>x.resolved);
   const avg=done.length?done.reduce((a,x)=>a+(x.resolved-x.created),0)/done.length:0;
 
   const urgent=open.filter(x=>urgentPrios().includes(x.priority)).length, wk=Date.now()-7*DAY;
-  const kpi=(l,v,sub,tone)=>e("div",{key:l,style:{...card,padding:16}},e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginBottom:6}},l),e("div",{style:{fontSize:"1.8rem",fontWeight:800,fontVariantNumeric:"tabular-nums"}},e("bdi",{dir:"ltr"},v)),sub&&e("div",{style:{fontSize:"0.72rem",color:tone||"#8A8583",marginTop:4}},sub));
+  /* Each card opens the ticket queue on the matching tab. */
+  const kpi=(l,v,sub,tone,tab)=>e("button",{key:l,className:"hov dash-card","data-tab":tab,title:t("dash_card_hint"),onClick:()=>onQueue&&onQueue(tab),style:{...card,padding:16,textAlign:"start",color:"inherit",width:"100%",cursor:"pointer"}},e("div",{style:{fontSize:"0.75rem",color:"#8A8583",marginBottom:6}},l),e("div",{style:{fontSize:"1.8rem",fontWeight:800,fontVariantNumeric:"tabular-nums"}},e("bdi",{dir:"ltr"},v)),sub&&e("div",{style:{fontSize:"0.72rem",color:tone||"#8A8583",marginTop:4}},sub));
   const byCat=CFG.cats.map(c=>({k:c.icon+" "+L(c.n),v:tickets.filter(x=>x.cat===c.id).length})).filter(d=>d.v).sort((a,b)=>b.v-a.v);
   const byDept=Object.keys(CFG.depts).map(k=>({k:deptName(k),v:tickets.filter(x=>x.dept===k).length})).filter(d=>d.v).sort((a,b)=>b.v-a.v);
   const team=CFG.people.filter(p=>isITRole(p.role)&&p.active!==false).map(a=>({a,open:open.filter(x=>x.assignee===a.id).length,done:done.filter(x=>x.assignee===a.id).length}));
   return e("div",{style:{display:"flex",flexDirection:"column",gap:16}},
     e("div",{className:"g4",style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12}},
-      kpi(t("k_open"),open.length,t("k_unassigned_sub",{n:open.filter(x=>!x.assignee).length})),
-      kpi(t("k_urgent",{p:urgentPrios().join("–")}),urgent,urgent?"⚠ "+t("attention"):"✓ "+t("all_good"),urgent?"#F59E0B":"#34D399"),
-      kpi(t("k_resolved7"),done.filter(x=>x.resolved>=wk).length),
-      kpi(t("k_avg"),done.length?dur(avg):"—"),
-      kpi(t("k_pending"),tickets.filter(x=>x.status==="Pending Approval").length),
-      kpi(t("k_waiting"),tickets.filter(x=>x.status==="Waiting on User").length),
-      kpi(t("k_escalated"),open.filter(x=>x.escalated).length)),
+      kpi(t("k_open"),open.length,t("k_unassigned_sub",{n:open.filter(x=>!x.assignee).length}),null,"all"),
+      kpi(t("k_urgent",{p:urgentPrios().join("–")}),urgent,urgent?"⚠ "+t("attention"):"✓ "+t("all_good"),urgent?"#F59E0B":"#34D399","urgent"),
+      kpi(t("k_resolved7"),done.filter(x=>x.resolved>=wk).length,null,null,"done7"),
+      kpi(t("k_avg"),done.length?dur(avg):"—",null,null,"done"),
+      kpi(t("k_pending"),tickets.filter(x=>x.status==="Pending Approval").length,null,null,"pending"),
+      kpi(t("k_waiting"),tickets.filter(x=>x.status==="Waiting on User").length,null,null,"waituser"),
+      kpi(t("k_escalated"),open.filter(x=>x.escalated).length,null,null,"escalated")),
     e("div",{className:"g2",style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}},e(Section,{title:t("by_cat")},e(HBars,{data:byCat})),e(Section,{title:t("by_dept")},e(HBars,{data:byDept}))),
     e(Section,{title:t("workload")},e("div",{style:{overflowX:"auto"}},e("div",{style:{minWidth:520}},
       e("div",{style:{display:"grid",gridTemplateColumns:"1.6fr 90px 90px",gap:12,padding:"8px 4px",...HEAD}},[t("h_member"),t("h_open"),t("h_resolved")].map(h=>e("span",{key:h},h))),
@@ -1482,7 +1498,7 @@ const fmtDay = ts => ts ? new Date(ts).toLocaleDateString(AR()?"ar-EG-u-nu-latn"
 const htmlEsc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function StockStatus({s}){ const x=(CFG.stockStatuses||{})[s]||{n:{en:s},c:"#64748B"}; return e(Pill,{c:x.c},L(x.n)); }
 const stockCat = k => L((CFG.stockCategories||{})[k]) || k;
-function KTile({label,value,tone}){ return e("div",{style:{...card,padding:14}},e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},value),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},label)); }
+function KTile({label,value,tone,onClick,on,id}){ return e(onClick?"button":"div",{id,...(onClick?{onClick,className:"hov","aria-pressed":!!on,title:t("card_hint")}:{}),style:{...card,padding:14,textAlign:"start",color:"inherit",width:"100%",...(onClick?{cursor:"pointer",outline:on?"2px solid #E11A22":"none",outlineOffset:-2}:{})}},e("div",{style:{fontSize:"1.6rem",fontWeight:800,fontVariantNumeric:"tabular-nums",color:tone||"#EDEBEA"}},value),e("div",{style:{fontSize:"0.75rem",color:"#8A8583",lineHeight:1.35}},label)); }
 
 const SF=[["created","df_added",i=>i.created],["updated","df_changed",i=>i.updated]];
 /* ═════════ Maintenance contacts (IT team): the repair people we deal with ═════════ */
@@ -1553,14 +1569,18 @@ function ContactsView({toast}){
 function StockView({items,onOpen,onAdd,onRestock}){
   const [q,setQ]=useState(""), [fc,setFc]=useState(""), [fs,setFs]=useState(""), [df,setDf]=useDateFilter(SF);
   const ql=q.toLowerCase();
-  const rows=items.filter(i=>dateOk(df,i,SF)&&(!fc||i.category===fc)&&(!fs||i.status===fs)&&(!q||[i.name,i.model,...(i.serials||[]).map(x=>x.serial),i.notes,stockCat(i.category)].join(" ").toLowerCase().includes(ql)));
+  /* The cards count what the search, category and date filters show; Low / Out of stock cards also set the status filter. */
+  const base=items.filter(i=>dateOk(df,i,SF)&&(!fc||i.category===fc)&&(!q||[i.name,i.model,...(i.serials||[]).map(x=>x.serial),i.notes,stockCat(i.category)].join(" ").toLowerCase().includes(ql)));
+  const rows=base.filter(i=>!fs||i.status===fs);
   const low=items.filter(i=>i.status==="low").length, out=items.filter(i=>i.status==="out").length;
+  const bLow=base.filter(i=>i.status==="low").length, bOut=base.filter(i=>i.status==="out").length;
+  const pickS=v=>setFs(fs===v?"":v);
   const cols="minmax(190px,2.2fr) minmax(120px,1.2fr) minmax(80px,.7fr) minmax(80px,.7fr) minmax(110px,1fr)";
   const cell={minWidth:0,overflowWrap:"anywhere"};
   return e("div",null,
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12,marginBottom:16}},
-      e(KTile,{label:t("st_items"),value:items.length}),e(KTile,{label:t("st_units"),value:items.reduce((s,i)=>s+i.quantity,0)}),
-      e(KTile,{label:t("st_low"),value:low,tone:low?"#F59E0B":null}),e(KTile,{label:t("st_out"),value:out,tone:out?"#EF4444":null})),
+      e(KTile,{id:"kpi-st-items",label:t("st_items"),value:base.length,on:!fs,onClick:()=>setFs("")}),e(KTile,{id:"kpi-st-units",label:t("st_units"),value:base.reduce((s,i)=>s+i.quantity,0),on:!fs,onClick:()=>setFs("")}),
+      e(KTile,{id:"kpi-st-low",label:t("st_low"),value:bLow,tone:bLow?"#F59E0B":null,on:fs==="low",onClick:()=>pickS("low")}),e(KTile,{id:"kpi-st-out",label:t("st_out"),value:bOut,tone:bOut?"#EF4444":null,on:fs==="out",onClick:()=>pickS("out")})),
     e("div",{style:{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}},
       e("input",{id:"st-search","aria-label":t("search_stock"),value:q,onChange:ev=>setQ(ev.target.value),placeholder:"🔍 "+t("search_stock"),style:{...IS,flex:"1 1 220px",maxWidth:340}}),
       e("select",{"aria-label":t("all_categories"),value:fc,onChange:ev=>setFc(ev.target.value),style:{...IS,width:"auto"}},e("option",{value:""},t("all_categories")),Object.keys(CFG.stockCategories||{}).map(k=>e("option",{key:k,value:k},stockCat(k)))),
@@ -1704,20 +1724,23 @@ function PRView({prs,me,role,onOpen,onNew,onResubmit,onPdf}){
   const keys=Object.keys(CFG.prStatuses||{});
   const ql=q.trim().toLowerCase();
   const canRecv=!!CFG.me.canReceivePr, toRecv=p=>["approved","ordered","partial"].includes(p.status);
-  const inTab=p=>tab==="all"||(tab==="recv"?toRecv(p):tab==="mine"?p.createdBy===me:p.status===tab);
+  const inTab=p=>tab==="all"||(tab==="recv"||tab==="open"?toRecv(p):tab==="mine"?p.createdBy===me:p.status===tab);
   const receivers=CFG.people.filter(x=>x.recvPr&&x.active!==false).map(x=>x.name);
-  const rows=prs.filter(p=>inTab(p)&&dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql))).sort(newestFirst);
+  /* The cards count what the search, "created by" and date filters show; clicking a card picks its tab (again = All). */
+  const base=prs.filter(p=>dateOk(df,p,PF)&&(!fb||p.createdBy===fb)&&(!ql||[p.id,p.notes,pname(p.createdBy),...p.lines.map(l=>l.name)].join(" ").toLowerCase().includes(ql)));
+  const rows=base.filter(inTab).sort(newestFirst);
+  const pickT=k=>setTab(tab===k?"all":k);
   // Compact columns so the whole table (buttons included) fits next to the menu on a laptop or iPad (~720px).
   const cols="minmax(72px,.8fr) minmax(64px,1.4fr) minmax(46px,.4fr) minmax(76px,.9fr) minmax(108px,1fr) minmax(78px,.8fr) 168px";
   const cell={minWidth:0,overflowWrap:"anywhere"};
-  const waiting=prs.filter(p=>p.status==="submitted"), open=prs.filter(p=>["approved","ordered","partial"].includes(p.status));
+  const waiting=base.filter(p=>p.status==="submitted"), open=base.filter(toRecv);
   return e("div",null,
     CFG.prReceivers&&e("div",{id:"pr-rule",style:{...card,padding:"10px 14px",marginBottom:14,fontSize:"0.84rem",lineHeight:1.55,borderInlineStart:"3px solid "+(canRecv?"#34D399":"#38BDF8"),color:"#C9C6C4"}},
       canRecv?t("pr_rule_recv"):t("pr_rule_create",{names:receivers.length?receivers.join(AR()?"، ":", "):t("pr_rule_nobody")})),
     e("div",{className:"tiles",style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:12,marginBottom:16}},
-      e(KTile,{label:L(CFG.prStatuses.submitted.n),value:waiting.length,tone:waiting.length&&isLeadRole(role)?"#A78BFA":null}),
-      e(KTile,{label:L(CFG.prStatuses.approved.n)+" / "+L(CFG.prStatuses.ordered.n),value:open.length}),
-      e(KTile,{label:t("h_total")+" · "+L(CFG.prStatuses.submitted.n),value:money(waiting.reduce((s,p)=>s+p.total,0))})),
+      e(KTile,{id:"kpi-pr-waiting",label:L(CFG.prStatuses.submitted.n),value:waiting.length,tone:waiting.length&&isLeadRole(role)?"#A78BFA":null,on:tab==="submitted",onClick:()=>pickT("submitted")}),
+      e(KTile,{id:"kpi-pr-open",label:L(CFG.prStatuses.approved.n)+" / "+L(CFG.prStatuses.ordered.n),value:open.length,on:tab==="open"||tab==="recv",onClick:()=>pickT("open")}),
+      e(KTile,{id:"kpi-pr-total",label:t("h_total")+" · "+L(CFG.prStatuses.submitted.n),value:money(waiting.reduce((s,p)=>s+p.total,0)),on:tab==="submitted",onClick:()=>pickT("submitted")})),
     e("div",{style:{display:"flex",gap:10,alignItems:"flex-start",flexWrap:"wrap"}},
       e("div",{style:{flex:"1 1 400px",minWidth:0}},e(Tabs,{val:tab,set:setTab,tabs:[["all",t("pr_all"),prs.length],...(canRecv?[["recv",t("pr_tab_recv"),prs.filter(toRecv).length]]:[]),["mine",t("pr_tab_mine"),prs.filter(p=>p.createdBy===me).length],...keys.map(k=>[k,L(CFG.prStatuses[k].n),prs.filter(p=>p.status===k).length])]})),
       e("button",{id:"new-pr",onClick:onNew,style:BP},t("new_pr"))),
@@ -2127,7 +2150,7 @@ function App(){
   /* Stock ↔ devices: part being returned, refresh counter for the device window, specs reminder after a spare part goes in. */
   const [retPart,setRetPart]=useState(null), [devRev,setDevRev]=useState(0), [specAsk,setSpecAsk]=useState(null);
   const [prs,setPrs]=useState([]), [prSel,setPrSel]=useState(null), [prEd,setPrEd]=useState(null), [prDel,setPrDel]=useState(null);
-  const [view,setView]=useState(null);
+  const [view,setView]=useState(null); const [qTab,setQTab]=useState(null);   // Dashboard card → queue tab
   const [adminAt,setAdminAt]=useState(null);   // weekly report → open a given Admin Console tab
   const [sel,setSel]=useState(null), [newT,setNewT]=useState(null), [kb,setKb]=useState(null);
   const [toastS,setToastS]=useState(null), [nav,setNav]=useState(false), [lang,setLangS]=useState(LANG);
@@ -2163,7 +2186,7 @@ function App(){
   const approverOfAny=tickets.some(x=>x.approval&&x.approval.by===me);
   if(!isLeadRole(role)&&approverOfAny) navItems=[...navItems,["approvals","✅","nav_approvals"]];
   const cur=view&&navItems.some(n=>n[0]===view)?view:navItems[0][0];
-  const go=v=>{ setView(v); setNav(false); setAdminAt(null); };
+  const go=v=>{ setView(v); setNav(false); setAdminAt(null); setQTab(null); };
   // Weekly report: open exactly the ticket / device / stock item / purchase request / admin screen a line is about.
   const repGo=g=>{ const id=g.id;
     if(g.k==="ticket"){ if(!tickets.some(x=>x.id===id)) return toast(t("rep_gone"),"error"); go("queue"); setSel(id); }
@@ -2215,10 +2238,10 @@ function App(){
   let body;
   if(cur==="home") body=e(HelpHome,{me,tickets,onNew:(c,x)=>setNewT({cat:c,text:x}),onOpen:x=>setSel(x.id),onKB:setKb,go});
   else if(cur==="mine") body=e(MyRequests,{me,tickets,onOpen:x=>setSel(x.id)});
-  else if(cur==="queue") body=e(Queue,{me,role,tickets,onOpen:x=>setSel(x.id),selId:sel});
+  else if(cur==="queue") body=e(Queue,{key:qTab?qTab.n:0,tab0:qTab&&qTab.tab,me,role,tickets,onOpen:x=>setSel(x.id),selId:sel});
   else if(cur==="approvals") body=e(Approvals,{me,role,tickets,onOpen:x=>setSel(x.id),onChanged,toast});
   else if(cur==="kb") body=e(KBView,{onKB:setKb});
-  else if(cur==="dash") body=e(Dashboard,{tickets});
+  else if(cur==="dash") body=e(Dashboard,{tickets,onQueue:tb=>{ go("queue"); setQTab({tab:tb,n:Date.now()}); }});
   else if(cur==="rules") body=e(Rules);
   else if(cur==="assets") body=e(Assets,{assets,tickets,onOpenAsset:setAssetSel,onAdd:()=>{setAErr("");setAssetEd({isNew:true,item:{id:"",type:"laptop",model:"",serial:"",owner:null,location:"",received:"",empPriority:"",status:"in_stock",purchased:"",hasWarranty:false,warranty:"",notes:""}});}});
   else if(cur==="stock") body=e(StockView,{items:stock,onOpen:setStockSel,
